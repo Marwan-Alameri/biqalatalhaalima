@@ -327,16 +327,16 @@ export const upsertProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
     (input: {
-      id?: string;
+      id?: string | undefined;
       name: string;
-      categoryId?: string | null;
+      categoryId?: string | null | undefined;
       unitType: string;
       priceYer: number;
       stock: number;
-      imageUrl?: string;
-      isOffer?: boolean;
-      isActive?: boolean;
-      lowStockThreshold?: number;
+      imageUrl?: string | undefined;
+      isOffer?: boolean | undefined;
+      isActive?: boolean | undefined;
+      lowStockThreshold?: number | undefined;
     }) => input,
   )
   .handler(async ({ data, context }) => {
