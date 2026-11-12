@@ -14,16 +14,350 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      categories: {
+        Row: {
+          icon: string | null
+          id: string
+          name: string
+          sort_order: number
+        }
+        Insert: {
+          icon?: string | null
+          id?: string
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          icon?: string | null
+          id?: string
+          name?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      order_items: {
+        Row: {
+          id: string
+          line_total_yer: number
+          name: string
+          order_id: string
+          price_yer: number
+          product_id: string | null
+          quantity: number
+          unit_type: string
+        }
+        Insert: {
+          id?: string
+          line_total_yer: number
+          name: string
+          order_id: string
+          price_yer: number
+          product_id?: string | null
+          quantity: number
+          unit_type: string
+        }
+        Update: {
+          id?: string
+          line_total_yer?: number
+          name?: string
+          order_id?: string
+          price_yer?: number
+          product_id?: string | null
+          quantity?: number
+          unit_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          address_notes: string | null
+          commission_rate: number
+          commission_yer: number
+          courier_name: string | null
+          courier_phone: string | null
+          created_at: string
+          customer_name: string
+          customer_phone: string
+          id: string
+          invoice_number: string
+          merchant_net_yer: number
+          neighborhood: string
+          payment_method: string
+          status: string
+          street: string | null
+          subtotal_yer: number
+          total_yer: number
+          user_id: string | null
+        }
+        Insert: {
+          address_notes?: string | null
+          commission_rate: number
+          commission_yer: number
+          courier_name?: string | null
+          courier_phone?: string | null
+          created_at?: string
+          customer_name: string
+          customer_phone: string
+          id?: string
+          invoice_number: string
+          merchant_net_yer: number
+          neighborhood: string
+          payment_method: string
+          status?: string
+          street?: string | null
+          subtotal_yer: number
+          total_yer: number
+          user_id?: string | null
+        }
+        Update: {
+          address_notes?: string | null
+          commission_rate?: number
+          commission_yer?: number
+          courier_name?: string | null
+          courier_phone?: string | null
+          created_at?: string
+          customer_name?: string
+          customer_phone?: string
+          id?: string
+          invoice_number?: string
+          merchant_net_yer?: number
+          neighborhood?: string
+          payment_method?: string
+          status?: string
+          street?: string | null
+          subtotal_yer?: number
+          total_yer?: number
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      payment_receipts: {
+        Row: {
+          amount_yer: number
+          created_at: string
+          id: string
+          image_path: string | null
+          order_id: string
+          reference_number: string
+          rejection_reason: string | null
+          status: string
+        }
+        Insert: {
+          amount_yer: number
+          created_at?: string
+          id?: string
+          image_path?: string | null
+          order_id: string
+          reference_number: string
+          rejection_reason?: string | null
+          status?: string
+        }
+        Update: {
+          amount_yer?: number
+          created_at?: string
+          id?: string
+          image_path?: string | null
+          order_id?: string
+          reference_number?: string
+          rejection_reason?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_receipts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      products: {
+        Row: {
+          category_id: string | null
+          created_at: string
+          id: string
+          image_url: string | null
+          is_active: boolean
+          is_offer: boolean
+          low_stock_threshold: number
+          name: string
+          price_yer: number
+          sales_count: number
+          stock: number
+          unit_type: string
+        }
+        Insert: {
+          category_id?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          is_offer?: boolean
+          low_stock_threshold?: number
+          name: string
+          price_yer: number
+          sales_count?: number
+          stock?: number
+          unit_type?: string
+        }
+        Update: {
+          category_id?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          is_offer?: boolean
+          low_stock_threshold?: number
+          name?: string
+          price_yer?: number
+          sales_count?: number
+          stock?: number
+          unit_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          full_name: string | null
+          id: string
+          phone: string | null
+        }
+        Insert: {
+          created_at?: string
+          full_name?: string | null
+          id: string
+          phone?: string | null
+        }
+        Update: {
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          phone?: string | null
+        }
+        Relationships: []
+      }
+      store_settings: {
+        Row: {
+          is_public: boolean
+          key: string
+          value: string
+        }
+        Insert: {
+          is_public?: boolean
+          key: string
+          value: string
+        }
+        Update: {
+          is_public?: boolean
+          key?: string
+          value?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      whatsapp_logs: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          order_id: string | null
+          recipient: string
+          status: string
+          template: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          order_id?: string | null
+          recipient: string
+          status?: string
+          template: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          order_id?: string | null
+          recipient?: string
+          status?: string
+          template?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_logs_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      compute_commission: {
+        Args: { _total_yer: number }
+        Returns: {
+          commission_yer: number
+          merchant_net_yer: number
+          rate: number
+        }[]
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "platform_owner" | "store_manager" | "customer"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +484,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["platform_owner", "store_manager", "customer"],
+    },
   },
 } as const
