@@ -40,7 +40,7 @@ export const createOrder = createServerFn({ method: "POST" })
     const productIds = data.items.map((i) => i.productId);
     const { data: products, error: prodErr } = await supabase
       .from("products")
-      .select("id, name, unit_type, price_yer, stock, is_active")
+      .select("id, name, unit_type, price_yer, stock, sales_count, is_active")
       .in("id", productIds);
     if (prodErr) throw new Error(prodErr.message);
 
@@ -75,6 +75,7 @@ export const createOrder = createServerFn({ method: "POST" })
     });
     if (commErr) throw new Error(commErr.message);
     const commission = Array.isArray(commissionRows) ? commissionRows[0] : commissionRows;
+    if (!commission) throw new Error("تعذر حساب العمولة");
     const total = subtotal; // التوصيل مجاني داخل أحياء تعز
 
     const { data: invoiceNumber, error: invErr } = await supabase.rpc("next_invoice_number");
