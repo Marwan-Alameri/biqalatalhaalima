@@ -18,6 +18,7 @@ import {
   Home,
   User
 } from "lucide-react";
+import logoAsset from "@/assets/biqalat-alhalima-logo.jpg.asset.json";
 
 // --- الأقسام الرئيسية المعتمدة لبقالة الحالمة (أسلوب كيو) ---
 const INITIAL_CATEGORIES = [
