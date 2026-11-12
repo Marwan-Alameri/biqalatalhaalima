@@ -548,6 +548,8 @@ export default function StoreApp() {
                         <span className="font-bold text-gray-700">اسم صاحب الحساب: </span>
                         <span className="font-black text-[#15803D]">{setting("account_holder_name")}</span>
                       </p>
+                      {paymentMethod === 'haseb' && <p className="text-muted-foreground">اسم نقطة حاسب: {setting('haseb_point_name')}</p>}
+                      {paymentMethod === 'kuraimi_account' && /^0+$/.test(setting('bank_account_number')) && <p className="text-destructive">الحساب البنكي غير مفعّل حالياً؛ اختر حاسب.</p>}
                       <p className="text-gray-400">بعد السداد، ارفع سند التحويل من صفحة «طلباتي» ليُعتمد طلبك.</p>
                     </div>
                   </div>

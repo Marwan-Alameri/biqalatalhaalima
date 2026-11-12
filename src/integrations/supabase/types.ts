@@ -301,27 +301,48 @@ export type Database = {
         Row: {
           body: string
           created_at: string
+          delivered_at: string | null
+          failed_at: string | null
           id: string
           order_id: string | null
+          parameters: Json
+          provider_message_id: string | null
+          read_at: string | null
           recipient: string
+          send_error: Json | null
+          sent_at: string | null
           status: string
           template: string
         }
         Insert: {
           body: string
           created_at?: string
+          delivered_at?: string | null
+          failed_at?: string | null
           id?: string
           order_id?: string | null
+          parameters?: Json
+          provider_message_id?: string | null
+          read_at?: string | null
           recipient: string
+          send_error?: Json | null
+          sent_at?: string | null
           status?: string
           template: string
         }
         Update: {
           body?: string
           created_at?: string
+          delivered_at?: string | null
+          failed_at?: string | null
           id?: string
           order_id?: string | null
+          parameters?: Json
+          provider_message_id?: string | null
+          read_at?: string | null
           recipient?: string
+          send_error?: Json | null
+          sent_at?: string | null
           status?: string
           template?: string
         }
@@ -335,11 +356,45 @@ export type Database = {
           },
         ]
       }
+      whatsapp_webhook_events: {
+        Row: {
+          delivery_id: string
+          event: string
+          id: string
+          next_retry_at: string
+          payload: Json
+          processed_at: string | null
+          processing_error: string | null
+          received_at: string
+        }
+        Insert: {
+          delivery_id: string
+          event: string
+          id?: string
+          next_retry_at?: string
+          payload: Json
+          processed_at?: string | null
+          processing_error?: string | null
+          received_at?: string
+        }
+        Update: {
+          delivery_id?: string
+          event?: string
+          id?: string
+          next_retry_at?: string
+          payload?: Json
+          processed_at?: string | null
+          processing_error?: string | null
+          received_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      claim_whatsapp_send: { Args: { _id: string }; Returns: boolean }
       compute_commission: {
         Args: { _total_yer: number }
         Returns: {
@@ -356,6 +411,10 @@ export type Database = {
         Returns: boolean
       }
       next_invoice_number: { Args: never; Returns: string }
+      process_whatsapp_events: {
+        Args: { _message_id?: string }
+        Returns: number
+      }
     }
     Enums: {
       app_role: "platform_owner" | "store_manager" | "customer"
