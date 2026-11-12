@@ -250,7 +250,7 @@ export const getAdminData = createServerFn({ method: "GET" })
       whatsappLogs = w ?? [];
     }
 
-    return { role, orders, products, categories, settings, whatsappLogs };
+    return { role, orders: orders ?? [], products: products ?? [], categories: categories ?? [], settings, whatsappLogs };
   });
 
 // تحديث حالة الطلب وإسناد المندوب
