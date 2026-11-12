@@ -37,3 +37,4 @@ use the editor.
 - WhatsApp sends use approved templates through the linked gateway; persist provider IDs and signed callbacks, reconcile in database transactions, and retry deferred callbacks on subsequent deliveries. Ambiguous sends require operator review, never blind retries.
 - Uploaded receipts remain pending manual review until official bank evidence is connected; client fields and images must never be treated as proof of PAID settlement.
 - All-zero bank account settings are placeholders and must be rejected as payment destinations on the server.
+- Receipt insertion locks the order and atomically updates submission state in a database trigger; canonical bank references have a global unique index, including direct Data API writes.

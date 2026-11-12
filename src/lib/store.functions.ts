@@ -204,9 +204,6 @@ export const submitReceipt = createServerFn({ method: "POST" })
       throw new Error(insertErr.message);
     }
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("orders").update({ status: "receipt_submitted" }).eq("id", order.id);
-
     return { ok: true };
   });
 
