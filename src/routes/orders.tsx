@@ -55,10 +55,12 @@ function ReceiptForm({ order, onDone }: { order: OrderRow; onDone: () => void })
     setBusy(true);
     try {
       let imagePath: string | undefined;
+      if (!file) throw new Error('أرفق صورة سند السداد');
       if (file) {
         const { data: userData } = await supabase.auth.getUser();
         const ext = file.name.split(".").pop() || "jpg";
-        imagePath = `${userData.user!.id}/${order.id}-${Date.now()}.${ext}`;
+        if (!userData.user) throw new Error('سجل الدخول أولاً');
+        imagePath = `${userData.user.id}/${order.id}-${Date.now()}.${ext}`;
         const { error: upErr } = await supabase.storage.from("receipts").upload(imagePath, file);
         if (upErr) throw upErr;
       }
@@ -97,8 +99,8 @@ function ReceiptForm({ order, onDone }: { order: OrderRow; onDone: () => void })
       />
       <label className="flex items-center gap-2 bg-white border rounded-lg p-2 cursor-pointer text-gray-600">
         <Upload className="w-4 h-4 text-[#15803D]" />
-        <span>{file ? file.name : "إرفاق صورة السند (اختياري)"}</span>
-        <input type="file" accept="image/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <span>{file ? file.name : "إرفاق صورة السند *"}</span>
+        <input type="file" required accept="image/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
       </label>
       <button
         type="submit"

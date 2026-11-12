@@ -34,4 +34,6 @@ use the editor.
 - Backend is Lovable Cloud (Postgres + Auth + Storage). All order totals, commissions, and stock changes are computed in server functions (`src/lib/store.functions.ts`), never in the browser — anti-tampering requirement from the founding document.
 - Roles live in `public.user_roles` (`platform_owner` = Taksib, `store_manager` = grocer, `customer`); checked via `public.has_role` in server functions, never client-side.
 - The merchant phone in `store_settings` (`is_public = false`) is server-only; customer-facing UI must never show store contact details — support is "منصة تكسيب" only.
-- WhatsApp notifications are recorded in `whatsapp_logs`; actual sending activates once the WhatsApp connector is linked.
+- WhatsApp sends use approved templates through the linked gateway; persist provider IDs and signed callbacks, reconcile in database transactions, and retry deferred callbacks on subsequent deliveries. Ambiguous sends require operator review, never blind retries.
+- Uploaded receipts remain pending manual review until official bank evidence is connected; client fields and images must never be treated as proof of PAID settlement.
+- All-zero bank account settings are placeholders and must be rejected as payment destinations on the server.

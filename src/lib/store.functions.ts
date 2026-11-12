@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isUsableBankAccount, normalizeBankReference } from './payment';
 
 type CartItemInput = { productId: string; quantity: number };
 
@@ -33,6 +34,11 @@ export const createOrder = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     if (!data.items?.length) throw new Error("السلة فارغة");
+    if (!['haseb', 'kuraimi_account'].includes(data.paymentMethod)) throw new Error('طريقة سداد غير صالحة');
+    if (data.paymentMethod === 'kuraimi_account') {
+      const { data: destination, error } = await supabase.from('store_settings').select('value').eq('key', 'bank_account_number').single();
+      if (error || !destination || !isUsableBankAccount(destination.value)) throw new Error('الحساب البنكي غير مفعّل حالياً؛ اختر حاسب');
+    }
     if (!data.customerName?.trim() || !data.customerPhone?.trim() || !data.neighborhood?.trim()) {
       throw new Error("بيانات العميل والعنوان مطلوبة");
     }
@@ -111,7 +117,8 @@ export const createOrder = createServerFn({ method: "POST" })
     // خصم المخزون وتحديث المبيعات بصلاحيات الخادم
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     for (const line of lines) {
-      const product = products!.find((p) => p.id === line.product_id)!;
+      const product = products?.find((p) => p.id === line.product_id);
+      if (!product) throw new Error('منتج غير متاح');
       await supabaseAdmin
         .from("products")
         .update({
@@ -132,6 +139,7 @@ export const createOrder = createServerFn({ method: "POST" })
       {
         order_id: order.id,
         template: "halima_order_invoice",
+        parameters: [data.customerName.trim(), order.invoice_number, String(total), payTitle],
         recipient: data.customerPhone.trim(),
         body: `مرحباً ${data.customerName.trim()} 👋\nشكراً لطلبك من متجر بقالة الحالمة.\n📄 رقم الفاتورة: ${order.invoice_number}\n💰 إجمالي المبلغ: ${total.toLocaleString()} ريال\n💳 طريقة السداد: ${payTitle}\nيرجى رفع سند التحويل من صفحة طلباتك فور السداد ليتم تأكيد طلبك والبدء بتجهيزه.`,
       },
@@ -140,11 +148,13 @@ export const createOrder = createServerFn({ method: "POST" })
       logs.push({
         order_id: order.id,
         template: "halima_merchant_order_alert",
+        parameters: [order.invoice_number, data.customerName.trim(), String(total)],
         recipient: merchantPhone,
         body: `🔔 تنبيه: طلب جديد في المتجر!\n📄 رقم الفاتورة: ${order.invoice_number}\n👤 اسم العميل: ${data.customerName.trim()}\n💰 المبلغ المطلوب: ${total.toLocaleString()} ريال\n📌 حالة الدفع: بانتظار السند\nيرجى مطابقة التحويل مع حسابك البنكي قبل اعتماد الطلب من لوحة التحكم.`,
       });
     }
-    await supabaseAdmin.from("whatsapp_logs").insert(logs);
+    const { recordNotifications } = await import('./whatsapp.server');
+    await recordNotifications(logs);
 
     return order;
   });
@@ -155,8 +165,9 @@ export const submitReceipt = createServerFn({ method: "POST" })
   .inputValidator((input: { orderId: string; referenceNumber: string; amountYer: number; imagePath?: string | undefined }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const reference = data.referenceNumber?.trim();
+    const reference = normalizeBankReference(data.referenceNumber ?? '');
     if (!reference) throw new Error("رقم المرجع البنكي مطلوب");
+    if (!data.imagePath?.startsWith(`${userId}/`)) throw new Error('صورة سند السداد مطلوبة');
 
     const { data: order, error: orderErr } = await supabase
       .from("orders")
@@ -285,12 +296,14 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
       cancelled: "ملغي",
     };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("whatsapp_logs").insert({
+    const { recordNotifications } = await import('./whatsapp.server');
+    await recordNotifications([{
       order_id: order.id,
       template: "halima_order_status_update",
+      parameters: [order.customer_name, order.invoice_number, statusLabels[data.status] ?? data.status, data.courierName?.trim() || 'يُحدد لاحقاً'],
       recipient: order.customer_phone,
       body: `مرحباً ${order.customer_name} 👋\nتم تحديث حالة طلبك رقم ${order.invoice_number} في متجر بقالة الحالمة:\n📦 الحالة الحالية: ${statusLabels[data.status]}\n🙍🏻‍♂️ مندوب التوصيل: ${data.courierName?.trim() || "يُحدد لاحقاً"}\nشكراً لتسوقك معنا، ويسعدنا دائماً خدمتك.`,
-    });
+    }]);
 
     return { ok: true };
   });
@@ -385,10 +398,10 @@ export const updateStoreSettings = createServerFn({ method: "POST" })
     await assertRole(supabase, userId, ["platform_owner"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     for (const s of data.settings) {
+      if (!['haseb_point_number','haseb_point_name','bank_account_number','account_holder_name','merchant_phone'].includes(s.key)) throw new Error('إعداد غير مسموح');
       const { error } = await supabaseAdmin
         .from("store_settings")
-        .update({ value: s.value })
-        .eq("key", s.key);
+        .upsert({ key: s.key, value: s.value.trim(), is_public: s.key !== 'merchant_phone' });
       if (error) throw new Error(error.message);
     }
     return { ok: true };

@@ -15,6 +15,8 @@ import {
 } from "@/lib/store.functions";
 import { AuthModal } from "@/components/AuthModal";
 import type { Session } from "@supabase/supabase-js";
+import { sendPendingWhatsApp } from '@/lib/whatsapp.functions';
+import { Button } from '@/components/ui/button';
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -22,6 +24,7 @@ export const Route = createFileRoute("/admin")({
       { title: "لوحة التحكم | بقالة الحالمة" },
       { name: "description", content: "لوحة تحكم متجر بقالة الحالمة: الطلبات والمخزون والتقارير." },
       { property: "og:title", content: "لوحة التحكم | بقالة الحالمة" },
+      { property: 'og:description', content: 'إدارة الطلبات والسندات والمخزون وإعدادات بقالة الحالمة.' },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -537,6 +540,7 @@ function SettingsTab({ settings, refresh }: { settings: AdminData["settings"]; r
 
   const fields = [
     { key: "haseb_point_number", label: "رقم نقطة حاسب" },
+    { key: 'haseb_point_name', label: 'اسم نقطة حاسب' },
     { key: "bank_account_number", label: "رقم الحساب البنكي (بنك الكريمي)" },
     { key: "account_holder_name", label: "اسم صاحب الحساب" },
     { key: "merchant_phone", label: "هاتف التاجر (لإشعارات البوت فقط — لا يظهر للعملاء)" },
@@ -576,13 +580,19 @@ function WhatsappTab({ logs }: { logs: AdminData["whatsappLogs"] }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <div className="space-y-2 text-xs">
-      <p className="text-gray-400">سجل رسائل بوت واتساب تكسيب (تُرسل تلقائياً عند ربط قناة واتساب بالمنصة).</p>
+      <Button variant="outline" onClick={async () => {
+        try {
+          const results = await sendPendingWhatsApp();
+          toast.info(`قُبل للإرسال: ${results.filter(r => r.status === 'accepted').length}، بانتظار اعتماد القالب: ${results.filter(r => r.status === 'blocked_template').length}`);
+        } catch (error) { toast.error(error instanceof Error ? error.message : 'تعذر الإرسال'); }
+      }}>إرسال الرسائل المعلّقة</Button>
       {logs.length === 0 && <p className="text-center text-gray-400 py-8">لا توجد رسائل بعد</p>}
       {logs.map((log) => (
         <div key={log.id} className="bg-white rounded-xl border p-3">
           <button onClick={() => setOpen(open === log.id ? null : log.id)} className="w-full flex items-center justify-between">
             <span className="font-bold text-gray-700">
               {log.template} — <span dir="ltr">{log.recipient}</span>
+              <span className="text-muted-foreground"> — {log.status}</span>
             </span>
             <span className="flex items-center gap-2 text-gray-400">
               <span className="text-[10px]">{new Date(log.created_at).toLocaleString("ar-YE")}</span>
