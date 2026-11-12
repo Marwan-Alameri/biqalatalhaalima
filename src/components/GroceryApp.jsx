@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from "react";
 import {
-  ShoppingBag,
   ShoppingCart,
   UserCheck,
   Search,
@@ -14,10 +13,10 @@ import {
   LogOut,
   X,
   MessageSquare,
-  Apple,
   Home,
   User
 } from "lucide-react";
+import logoAsset from "@/assets/biqalat-alhalima-logo.jpg.asset.json";
 
 // --- الأقسام الرئيسية المعتمدة لبقالة الحالمة (أسلوب كيو) ---
 const INITIAL_CATEGORIES = [
@@ -311,8 +310,8 @@ export default function App() {
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md shadow-sm border-b border-[#15803D]/10">
         <div className="max-w-md mx-auto md:max-w-6xl px-4 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => setActiveTab("store")}>
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#15803D] to-emerald-600 flex items-center justify-center text-white shadow-md border border-[#F97316]/30">
-              <ShoppingBag className="w-5 h-5 text-white" />
+            <div className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center shadow-md border border-[#15803D]/20 overflow-hidden">
+              <img src={logoAsset.url} alt="شعار بقالة الحالمة" className="w-full h-full object-cover" />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
@@ -397,8 +396,8 @@ export default function App() {
                     اطلب بالحبة، الكيلو، أو بالمبلغ (روتي وطاحونية) وتوصلك فوراً للمنزل.
                   </p>
                 </div>
-                <div className="w-16 h-16 bg-white/10 rounded-2xl flex items-center justify-center p-2 border border-white/20">
-                  <Apple className="w-10 h-10 text-[#F97316]" />
+                <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center p-1 border border-white/20 overflow-hidden shadow-lg">
+                  <img src={logoAsset.url} alt="شعار بقالة الحالمة" className="w-full h-full object-cover rounded-xl" />
                 </div>
               </div>
             </div>
