@@ -8,8 +8,8 @@ type CreateOrderInput = {
   customerName: string;
   customerPhone: string;
   neighborhood: string;
-  street?: string;
-  addressNotes?: string;
+  street?: string | undefined;
+  addressNotes?: string | undefined;
   paymentMethod: "haseb" | "kuraimi_account";
 };
 
@@ -256,7 +256,7 @@ export const getAdminData = createServerFn({ method: "GET" })
 // تحديث حالة الطلب وإسناد المندوب
 export const updateOrderStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { orderId: string; status: string; courierName?: string; courierPhone?: string }) => input)
+  .inputValidator((input: { orderId: string; status: string; courierName?: string | undefined; courierPhone?: string | undefined }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertRole(supabase, userId, ["platform_owner", "store_manager"]);
@@ -297,7 +297,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
 // مراجعة سند الدفع (اعتماد / رفض)
 export const reviewReceipt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { receiptId: string; decision: "approved" | "rejected"; reason?: string }) => input)
+  .inputValidator((input: { receiptId: string; decision: "approved" | "rejected"; reason?: string | undefined }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertRole(supabase, userId, ["platform_owner", "store_manager"]);
