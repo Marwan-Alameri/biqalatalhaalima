@@ -1,17 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
-// @ts-expect-error JSX module without types
-import GroceryApp from "@/components/GroceryApp.jsx";
+import StoreApp from "@/components/StoreApp";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "بقالة الحالمة | تسوق أونلاين" },
-      { name: "description", content: "اطلب مواد البقالة والتموين وأغراض الأطفال واستلمها عبر واتساب." },
+      { title: "بقالة الحالمة | تسوق أونلاين في تعز" },
+      {
+        name: "description",
+        content: "اطلب مواد البقالة والتموين وأغراض الأطفال في تعز مع توصيل مجاني. بدعم وتشغيل منصة تكسيب للحلول الرقمية.",
+      },
       { property: "og:title", content: "بقالة الحالمة" },
-      { property: "og:description", content: "اطلب مواد البقالة واستلمها عبر واتساب." },
+      { property: "og:description", content: "اطلب مقاضي البيت في تعز مع توصيل مجاني." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: () => <GroceryApp />,
+  component: () => <StoreApp />,
 });
