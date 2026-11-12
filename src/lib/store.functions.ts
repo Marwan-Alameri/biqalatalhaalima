@@ -396,7 +396,7 @@ export const updateStoreSettings = createServerFn({ method: "POST" })
 // التقارير المالية والعمولات (مالك المنصة فقط)
 export const getFinancialReport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { from?: string; to?: string }) => input)
+  .inputValidator((input: { from?: string | undefined; to?: string | undefined }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertRole(supabase, userId, ["platform_owner"]);
