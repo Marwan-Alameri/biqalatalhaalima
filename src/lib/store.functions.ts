@@ -13,8 +13,9 @@ type CreateOrderInput = {
   paymentMethod: "haseb" | "kuraimi_account";
 };
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function assertRole(
-  supabase: { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> },
+  supabase: any,
   userId: string,
   roles: Array<"platform_owner" | "store_manager">,
 ) {
