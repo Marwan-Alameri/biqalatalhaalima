@@ -1,0 +1,3 @@
+[{"capability":"code","source":"React+Vite single-page store (App.jsx)","outcome":"migrate","status":"done","next_action":"none"},
+{"capability":"schema/records/auth","source":"none (in-memory demo data only)","outcome":"not applicable","status":"verified","next_action":"none"},
+{"capability":"whatsapp ordering","source":"wa.me link","outcome":"preserve","status":"done","next_action":"none"}]
