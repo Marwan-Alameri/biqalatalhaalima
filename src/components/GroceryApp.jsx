@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from "react";
 import {
-  ShoppingBag,
   ShoppingCart,
   UserCheck,
   Search,
@@ -14,7 +13,6 @@ import {
   LogOut,
   X,
   MessageSquare,
-  Apple,
   Home,
   User
 } from "lucide-react";
