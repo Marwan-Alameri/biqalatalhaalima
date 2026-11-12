@@ -151,7 +151,7 @@ export const createOrder = createServerFn({ method: "POST" })
 // رفع سند الدفع مع فحوصات مكافحة الاحتيال
 export const submitReceipt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { orderId: string; referenceNumber: string; amountYer: number; imagePath?: string }) => input)
+  .inputValidator((input: { orderId: string; referenceNumber: string; amountYer: number; imagePath?: string | undefined }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const reference = data.referenceNumber?.trim();
