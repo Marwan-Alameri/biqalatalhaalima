@@ -230,8 +230,15 @@ export const getAdminData = createServerFn({ method: "GET" })
     if (oErr) throw new Error(oErr.message);
     if (pErr) throw new Error(pErr.message);
 
-    let settings: unknown[] = [];
-    let whatsappLogs: unknown[] = [];
+    let settings: Array<{ key: string; value: string; is_public: boolean }> = [];
+    let whatsappLogs: Array<{
+      id: string;
+      template: string;
+      recipient: string;
+      body: string;
+      status: string;
+      created_at: string;
+    }> = [];
     if (role === "platform_owner") {
       const { data: s } = await supabase.from("store_settings").select("*");
       settings = s ?? [];
