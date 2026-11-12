@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Architecture
+
+- Backend is Lovable Cloud (Postgres + Auth + Storage). All order totals, commissions, and stock changes are computed in server functions (`src/lib/store.functions.ts`), never in the browser — anti-tampering requirement from the founding document.
+- Roles live in `public.user_roles` (`platform_owner` = Taksib, `store_manager` = grocer, `customer`); checked via `public.has_role` in server functions, never client-side.
+- The merchant phone in `store_settings` (`is_public = false`) is server-only; customer-facing UI must never show store contact details — support is "منصة تكسيب" only.
+- WhatsApp notifications are recorded in `whatsapp_logs`; actual sending activates once the WhatsApp connector is linked.
