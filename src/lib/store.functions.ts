@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { isUsableBankAccount, normalizeBankReference } from './payment';
+import { normalizeBankReference } from './payment';
 
 import { z } from 'zod';
 
@@ -44,7 +44,7 @@ export const createOrder = createServerFn({ method: "POST" })
       .select("key, value")
       .in("key", ["merchant_phone"]);
     const merchantPhone = settings?.find((s) => s.key === "merchant_phone")?.value;
-    const payTitle = data.paymentMethod === "haseb" ? "حاسب / بنك الكريمي" : "حساب بالريال اليمني / بنك الكريمي";
+    const payTitle = data.paymentMethod === 'credit' ? 'الشراء بالآجل المعتمد' : data.paymentMethod === "haseb" ? "حاسب / بنك الكريمي" : "حساب بالريال اليمني / بنك الكريمي";
     const logs = [
       {
         order_id: order.id,
@@ -72,7 +72,7 @@ export const createOrder = createServerFn({ method: "POST" })
 // رفع سند الدفع مع فحوصات مكافحة الاحتيال
 export const submitReceipt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(input => z.object({ orderId: z.string().uuid(), referenceNumber: z.string().trim().min(1).max(100), amountYer: z.number().int().positive(), imagePath: z.string().min(1).max(500) }).parse(input))
+  .inputValidator(input => z.object({ orderId: z.string().uuid(), referenceNumber: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9٠-٩-]+$/), amountYer: z.number().int().positive(), imagePath: z.string().min(1).max(500) }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     if (!data.imagePath.startsWith(`${userId}/`)) throw new Error('صورة سند السداد مطلوبة');
@@ -165,7 +165,7 @@ export const getAdminData = createServerFn({ method: "GET" })
 // تحديث حالة الطلب وإسناد المندوب
 export const updateOrderStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { orderId: string; status: string; courierName?: string | undefined; courierPhone?: string | undefined }) => input)
+  .inputValidator(input => z.object({orderId:z.string().uuid(),status:z.enum(['preparing','out_for_delivery','delivered','cancelled']),courierName:z.string().trim().max(100).optional(),courierPhone:z.string().trim().max(20).optional()}).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertRole(supabase, userId, ["platform_owner", "store_manager"]);
@@ -201,7 +201,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
 // مراجعة سند الدفع (اعتماد / رفض)
 export const reviewReceipt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { receiptId: string; decision: "approved" | "rejected"; reason?: string | undefined }) => input)
+  .inputValidator(input => z.object({receiptId:z.string().uuid(),decision:z.enum(['approved','rejected']),reason:z.string().trim().max(500).optional()}).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertRole(supabase, userId, ["platform_owner", "store_manager"]);
@@ -216,20 +216,7 @@ export const reviewReceipt = createServerFn({ method: "POST" })
 // إضافة / تعديل منتج
 export const upsertProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (input: {
-      id?: string | undefined;
-      name: string;
-      categoryId?: string | null | undefined;
-      unitType: string;
-      priceYer: number;
-      stock: number;
-      imageUrl?: string | undefined;
-      isOffer?: boolean | undefined;
-      isActive?: boolean | undefined;
-      lowStockThreshold?: number | undefined;
-    }) => input,
-  )
+  .inputValidator(input => z.object({id:z.string().uuid().optional(),name:z.string().trim().min(1).max(200),categoryId:z.string().uuid().nullable().optional(),unitType:z.string().trim().min(1).max(50),priceYer:z.number().int().min(0).max(100000000),stock:z.number().min(0).max(1000000),imageUrl:z.union([z.string().url(),z.literal('')]).optional(),isOffer:z.boolean().optional(),isActive:z.boolean().optional(),lowStockThreshold:z.number().int().min(0).optional()}).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertRole(supabase, userId, ["platform_owner", "store_manager"]);
