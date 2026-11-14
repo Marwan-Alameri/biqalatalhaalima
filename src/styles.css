@@ -30,6 +30,12 @@
  */
 
 @theme inline {
+  --color-guide-navy: var(--guide-navy);
+  --color-guide-ink: var(--guide-ink);
+  --color-guide-highlight: var(--guide-highlight);
+  --color-guide-action: var(--guide-action);
+  --color-guide-action-hover: var(--guide-action-hover);
+  --color-guide-warning: var(--guide-warning);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -73,6 +79,12 @@
 }
 
 :root {
+  --guide-navy: oklch(0.245 0.048 253);
+  --guide-ink: oklch(1 0 0);
+  --guide-highlight: oklch(0.765 0.177 163.223);
+  --guide-action: oklch(0.696 0.17 162.48);
+  --guide-action-hover: oklch(0.596 0.145 163.225);
+  --guide-warning: oklch(0.705 0.213 47.604);
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.129 0.042 264.695);
