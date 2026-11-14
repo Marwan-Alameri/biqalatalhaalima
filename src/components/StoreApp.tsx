@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createOrder } from "@/lib/store.functions";
+import { FirstVisitGuide } from "./FirstVisitGuide";
 import { AuthModal } from "@/components/AuthModal";
 import logoAsset from "@/assets/biqalat-alhalima-logo.jpg.asset.json";
 import type { Session } from "@supabase/supabase-js";
@@ -58,7 +59,8 @@ export default function StoreApp() {
   const [neighborhood, setNeighborhood] = useState("");
   const [street, setStreet] = useState("");
   const [addressNotes, setAddressNotes] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"haseb" | "kuraimi_account">("haseb");
+  const [paymentMethod, setPaymentMethod] = useState<"haseb" | "kuraimi_account" | "credit">("haseb");
+  const [creditEligible, setCreditEligible] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [placedOrder, setPlacedOrder] = useState<{ id: string; invoice_number: string; total_yer: number } | null>(null);
 
@@ -73,9 +75,11 @@ export default function StoreApp() {
 
   useEffect(() => {
     if (!session) {
+      setCreditEligible(false);
       setIsAdmin(false);
       return;
     }
+    supabase.from("credit_accounts").select("is_active").eq("user_id",session.user.id).maybeSingle().then(({data})=>setCreditEligible(data?.is_active===true));
     Promise.all([
       supabase.rpc("has_role", { _user_id: session.user.id, _role: "store_manager" }),
       supabase.rpc("has_role", { _user_id: session.user.id, _role: "platform_owner" }),
@@ -96,10 +100,10 @@ export default function StoreApp() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("products")
-        .select("id, category_id, name, unit_type, price_yer, stock, image_url, is_offer")
+        .select("id, category_id, name, unit_type, price_yer, stock_quantity, image_url, is_offer")
         .eq("is_active", true);
       if (error) throw error;
-      return data as Product[];
+      return (data ?? []).map(p=>({...p,stock:p.stock_quantity})) as Product[];
     },
   });
 
@@ -124,7 +128,7 @@ export default function StoreApp() {
     [products, selectedCategory, searchQuery],
   );
 
-  const totalYER = useMemo(() => cart.reduce((sum, i) => sum + i.product.price_yer * i.quantity, 0), [cart]);
+  const totalYER = useMemo(() => cart.reduce((sum, i) => sum + Math.round(i.product.price_yer * i.quantity), 0), [cart]);
   const cartCount = cart.reduce((a, c) => a + c.quantity, 0);
 
   // السلة الذكية: لا تنبثق إجبارياً، فقط يزيد العداد
@@ -137,16 +141,16 @@ export default function StoreApp() {
           toast.warning(`الكمية المتاحة هي ${product.stock} فقط`);
           return prev;
         }
-        return prev.map((i) => (i.product.id === product.id ? { ...i, quantity: i.quantity + 1 } : i));
+        return prev.map((i) => (i.product.id === product.id ? { ...i, quantity: Math.min(product.stock, i.quantity + (/كيلو|كجم|كغ/.test(product.unit_type) ? 0.25 : 1)) } : i));
       }
-      return [...prev, { product, quantity: 1 }];
+      return [...prev, { product, quantity: /كيلو|كجم|كغ/.test(product.unit_type) ? 0.25 : 1 }];
     });
   };
 
   const updateQty = (id: string, delta: number) => {
     setCart((prev) =>
       prev
-        .map((i) => (i.product.id === id ? { ...i, quantity: i.quantity + delta } : i))
+        .map((i) => (i.product.id === id ? { ...i, quantity: Math.min(i.product.stock, Math.round((i.quantity + delta * (/كيلو|كجم|كغ/.test(i.product.unit_type) ? 0.25 : 1))*1000)/1000) } : i))
         .filter((i) => i.quantity > 0),
     );
   };
@@ -519,7 +523,7 @@ export default function StoreApp() {
 
                     <h4 className="font-bold text-gray-800 pt-1">طريقة السداد:</h4>
                     <div className="space-y-1">
-                      {PAYMENT_METHODS.map((m) => (
+                      {(creditEligible ? [...PAYMENT_METHODS,{id:"credit" as const,label:"الشراء بالآجل"}] : PAYMENT_METHODS).map((m) => (
                         <label key={m.id} className="flex items-center gap-2">
                           <input
                             type="radio"
@@ -532,7 +536,7 @@ export default function StoreApp() {
                       ))}
                     </div>
 
-                    <div className="bg-white rounded-lg border p-2.5 space-y-1 text-[11px]">
+                    {paymentMethod !== "credit" && <div className="bg-white rounded-lg border p-2.5 space-y-1 text-[11px]">
                       {paymentMethod === "haseb" ? (
                         <p>
                           <span className="font-bold text-gray-700">رقم نقطة حاسب: </span>
@@ -550,8 +554,8 @@ export default function StoreApp() {
                       </p>
                       {paymentMethod === 'haseb' && <p className="text-muted-foreground">اسم نقطة حاسب: {setting('haseb_point_name')}</p>}
                       {paymentMethod === 'kuraimi_account' && /^0+$/.test(setting('bank_account_number')) && <p className="text-destructive">الحساب البنكي غير مفعّل حالياً؛ اختر حاسب.</p>}
-                      <p className="text-gray-400">بعد السداد، ارفع سند التحويل من صفحة «طلباتي» ليُعتمد طلبك.</p>
-                    </div>
+                      <p className="text-gray-400">لا تحوّل قبل تأكيد الطلب والحصول على كود HLM-. لديك 30 دقيقة للسداد ورفع السند النهائي.</p>
+                    </div>}
                   </div>
                 </>
               )}
@@ -597,8 +601,7 @@ export default function StoreApp() {
               <span className="text-[#15803D]">{placedOrder.total_yer.toLocaleString()} ريال</span>
             </div>
             <p className="text-gray-500 text-center leading-relaxed">
-              اسدد المبلغ عبر {paymentMethod === "haseb" ? "نقطة حاسب" : "الحساب البنكي"} الظاهر في السلة، ثم ارفع سند
-              التحويل من صفحة «طلباتي» ليتم تأكيد طلبك والبدء بتجهيزه.
+              {paymentMethod === "credit" ? "تم إرسال طلبك إلى قسم التجهيز بحسابك الآجل المعتمد." : "سدّد المبلغ الموضح في صفحة طلباتي خلال 30 دقيقة، ثم أرفق السند النهائي لمطابقة كشف الحساب."}
             </p>
             <Link
               to="/orders"
@@ -613,6 +616,7 @@ export default function StoreApp() {
         </div>
       )}
 
+      <FirstVisitGuide onLogin={()=>setAuthOpen(true)} />
       {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
     </div>
   );
