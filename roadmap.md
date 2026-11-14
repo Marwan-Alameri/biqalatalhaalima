@@ -1,5 +1,12 @@
 # Requested work
 
+- [x] Add first-visit Taksib guide with four receipt instruction images and support link.
+- [x] Apply customer-funded fixed 1% pricing and isolate order financials.
+- [x] Add approved-credit checkout, transactional fractional stock reservations and 30-minute expiry.
+- [x] Add server receipt extraction, image fingerprint uniqueness, recipient/amount/time checks and manual settlement review.
+- [x] Verify supplied receipt extraction privately, checkout/rejection/cancellation in UI, and transactional review rules with rollback tests.
+- [ ] Verify a matching fresh paid receipt through customer upload and merchant approval (blocked on a real new bank transfer; historical receipt predates new orders).
+
 - [x] Grant platform-owner access to the registered account and verify the saved role.
 - [x] Link the owner's WhatsApp Business connection.
 - [x] Confirm and save payment destination details; keep the zero bank account unavailable for transfers.

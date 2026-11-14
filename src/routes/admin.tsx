@@ -12,6 +12,7 @@ import {
   upsertProduct,
   deleteProduct,
   updateStoreSettings,
+  setCreditEligibility,
 } from "@/lib/store.functions";
 import { AuthModal } from "@/components/AuthModal";
 import type { Session } from "@supabase/supabase-js";
@@ -33,6 +34,9 @@ export const Route = createFileRoute("/admin")({
 });
 
 const STATUS_LABELS: Record<string, string> = {
+  awaiting_payment:"بانتظار السداد",
+  payment_review:"بانتظار مطابقة كشف الحساب",
+  processing:"قيد التجهيز",
   pending_payment: "بانتظار السند",
   receipt_submitted: "السند قيد المراجعة",
   confirmed: "مؤكد",
@@ -62,6 +66,7 @@ function OrdersTab({ orders, role, refresh }: { orders: Order[]; role: string; r
 
   const review = async (receiptId: string, decision: "approved" | "rejected") => {
     try {
+      if (decision === "approved" && !window.confirm("هل طابقت وصول الأموال فعلياً مع كشف الحساب البنكي؟ الصورة وحدها ليست إثباتاً.")) return;
       const reason = decision === "rejected" ? window.prompt("سبب الرفض:") ?? "سند غير مطابق" : undefined;
       await reviewReceipt({ data: { receiptId, decision, reason } });
       toast.success(decision === "approved" ? "تم اعتماد السند وتأكيد الطلب" : "تم رفض السند");
@@ -100,6 +105,7 @@ function OrdersTab({ orders, role, refresh }: { orders: Order[]; role: string; r
                 {order.street ? `، ${order.street}` : ""}
                 {order.address_notes ? ` (${order.address_notes})` : ""}
               </p>
+              <p className="text-muted-foreground" dir="ltr">معرّف العميل: {order.user_id}</p>
               <p>💳 {order.payment_method === "haseb" ? "حاسب / بنك الكريمي" : "حساب بالريال اليمني / بنك الكريمي"}</p>
             </div>
 
@@ -116,10 +122,10 @@ function OrdersTab({ orders, role, refresh }: { orders: Order[]; role: string; r
                 <span>الإجمالي</span>
                 <span className="text-[#15803D]">{order.total_yer.toLocaleString()} ريال</span>
               </div>
-              {role === "platform_owner" && (
+              {order.order_financials && (
                 <div className="flex justify-between text-[10px] text-gray-400">
-                  <span>عمولة المنصة ({(Number(order.commission_rate) * 100).toFixed(1)}%)</span>
-                  <span>{order.commission_yer.toLocaleString()} ريال</span>
+                  <span>عمولة المنصة ({(Number(order.order_financials?.commission_rate ?? 0) * 100).toFixed(1)}%)</span>
+                  <span>{(order.order_financials?.commission_yer ?? 0).toLocaleString()} ريال</span>
                 </div>
               )}
             </div>
@@ -227,9 +233,9 @@ function ProductsTab({ products, categories, refresh }: { products: Product[]; c
   const [showTop, setShowTop] = useState(true);
   const [showStale, setShowStale] = useState(true);
 
-  const topSellers = useMemo(() => [...products].sort((a, b) => b.sales_count - a.sales_count).slice(0, 5), [products]);
+  const topSellers = useMemo(() => [...products].sort((a, b) => b.sales_quantity - a.sales_quantity).slice(0, 5), [products]);
   const stale = useMemo(
-    () => products.filter((p) => p.sales_count < 20 || p.stock <= p.low_stock_threshold),
+    () => products.filter((p) => p.sales_quantity < 20 || p.stock_quantity <= p.low_stock_threshold),
     [products],
   );
 
@@ -289,7 +295,7 @@ function ProductsTab({ products, categories, refresh }: { products: Product[]; c
           {topSellers.map((p) => (
             <div key={p.id} className="flex justify-between">
               <span>{p.name}</span>
-              <span className="font-bold text-[#15803D]">{p.sales_count} مبيعاً</span>
+              <span className="font-bold text-[#15803D]">{p.sales_quantity} مبيعاً</span>
             </div>
           ))}
         </div>
@@ -300,7 +306,7 @@ function ProductsTab({ products, categories, refresh }: { products: Product[]; c
             <div key={p.id} className="flex justify-between">
               <span>{p.name}</span>
               <span className="font-bold text-amber-700">
-                مخزون {p.stock} / مبيعات {p.sales_count}
+                مخزون {p.stock_quantity} / مبيعات {p.sales_quantity}
               </span>
             </div>
           ))}
@@ -343,7 +349,7 @@ function ProductsTab({ products, categories, refresh }: { products: Product[]; c
           <input
             type="number"
             required
-            placeholder="السعر بالريال اليمني"
+            placeholder="سعر البقالة الأساسي قبل 1%"
             value={form.priceYer}
             onChange={(e) => setForm({ ...form, priceYer: e.target.value })}
             className="p-2 border rounded-xl"
@@ -351,7 +357,7 @@ function ProductsTab({ products, categories, refresh }: { products: Product[]; c
           <input
             type="number"
             required
-            placeholder="كمية المخزون"
+            step="0.001" placeholder="كمية المخزون"
             value={form.stock}
             onChange={(e) => setForm({ ...form, stock: e.target.value })}
             className="p-2 border rounded-xl"
@@ -384,8 +390,8 @@ function ProductsTab({ products, categories, refresh }: { products: Product[]; c
             <div className="min-w-0">
               <p className="font-bold text-gray-800 truncate">{p.name}</p>
               <p className="text-gray-400 text-[10px]">
-                {p.price_yer.toLocaleString()} ريال — مخزون {p.stock}
-                {p.stock <= p.low_stock_threshold && <span className="text-amber-600 font-bold"> ⚠️ منخفض</span>}
+                {p.price_yer.toLocaleString()} ريال — مخزون {p.stock_quantity}
+                {p.stock_quantity <= p.low_stock_threshold && <span className="text-amber-600 font-bold"> ⚠️ منخفض</span>}
               </p>
             </div>
             <div className="flex gap-1.5 shrink-0">
@@ -396,8 +402,8 @@ function ProductsTab({ products, categories, refresh }: { products: Product[]; c
                     name: p.name,
                     categoryId: p.category_id ?? "",
                     unitType: p.unit_type,
-                    priceYer: String(p.price_yer),
-                    stock: String(p.stock),
+                    priceYer: String(p.base_price_yer ?? p.price_yer),
+                    stock: String(p.stock_quantity),
                     imageUrl: p.image_url ?? "",
                     isOffer: p.is_offer,
                   })
@@ -534,6 +540,8 @@ function ReportsTab() {
 }
 
 function SettingsTab({ settings, refresh }: { settings: AdminData["settings"]; refresh: () => void }) {
+  const [creditUserId,setCreditUserId]=useState("");
+  const [creditActive,setCreditActive]=useState(true);
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(settings.map((s) => [s.key, s.value])),
   );
@@ -558,6 +566,12 @@ function SettingsTab({ settings, refresh }: { settings: AdminData["settings"]; r
 
   return (
     <div className="bg-white rounded-2xl border p-4 space-y-3 text-xs max-w-md">
+      <section className="border-b pb-3 space-y-2">
+        <h3 className="font-bold">اعتماد حساب آجل</h3>
+        <input value={creditUserId} onChange={e=>setCreditUserId(e.target.value)} placeholder="معرّف العميل من الطلب" className="w-full border rounded-md p-2" dir="ltr" />
+        <label className="flex gap-2"><input type="checkbox" checked={creditActive} onChange={e=>setCreditActive(e.target.checked)}/>حساب معتمد</label>
+        <Button variant="outline" onClick={async()=>{try{await setCreditEligibility({data:{userId:creditUserId,active:creditActive}});toast.success('تم تحديث اعتماد الحساب الآجل');}catch(e){toast.error(e instanceof Error?e.message:'تعذر الحفظ');}}}>حفظ اعتماد الآجل</Button>
+      </section>
       {fields.map((f) => (
         <label key={f.key} className="block space-y-1">
           <span className="text-gray-500 font-bold">{f.label}</span>

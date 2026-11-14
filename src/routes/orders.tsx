@@ -5,6 +5,7 @@ import { ArrowRight, Upload, CheckCircle, Clock, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyOrders, submitReceipt } from "@/lib/store.functions";
+import { ReceiptGuide } from "@/components/ReceiptGuide";
 import { AuthModal } from "@/components/AuthModal";
 import type { Session } from "@supabase/supabase-js";
 
@@ -23,6 +24,9 @@ export const Route = createFileRoute("/orders")({
 });
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
+  awaiting_payment: { label:"بانتظار السداد — مهلة 30 دقيقة", color:"bg-amber-100 text-amber-800" },
+  payment_review: { label:"بانتظار مطابقة كشف الحساب", color:"bg-blue-100 text-blue-800" },
+  processing: { label:"قيد التجهيز", color:"bg-emerald-100 text-emerald-800" },
   pending_payment: { label: "بانتظار السداد ورفع السند", color: "bg-amber-100 text-amber-800" },
   receipt_submitted: { label: "السند قيد المراجعة", color: "bg-blue-100 text-blue-800" },
   confirmed: { label: "تم تأكيد الطلب", color: "bg-emerald-100 text-emerald-800" },
@@ -40,6 +44,9 @@ type OrderRow = {
   payment_method: string;
   courier_name: string | null;
   created_at: string;
+  expires_at: string | null;
+  payment_destination: string | null;
+  payment_recipient_name: string | null;
   order_items: Array<{ id: string; name: string; unit_type: string; quantity: number; line_total_yer: number }>;
   payment_receipts: Array<{ id: string; reference_number: string; status: string; rejection_reason: string | null }>;
 };
@@ -56,6 +63,7 @@ function ReceiptForm({ order, onDone }: { order: OrderRow; onDone: () => void })
     try {
       let imagePath: string | undefined;
       if (!file) throw new Error('أرفق صورة سند السداد');
+      if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>5*1024*1024) throw new Error('أرفق صورة JPG أو PNG أو WebP لا تتجاوز 5 ميجابايت');
       if (file) {
         const { data: userData } = await supabase.auth.getUser();
         const ext = file.name.split(".").pop() || "jpg";
@@ -65,7 +73,7 @@ function ReceiptForm({ order, onDone }: { order: OrderRow; onDone: () => void })
         if (upErr) throw upErr;
       }
       await submitReceipt({
-        data: { orderId: order.id, referenceNumber: reference, amountYer: Number(amount), imagePath },
+        data: { orderId: order.id, referenceNumber: reference, amountYer: Number(amount), imagePath: imagePath || "" },
       });
       toast.success("تم رفع السند بنجاح، سيُراجع ويُعتمد طلبك قريباً");
       onDone();
@@ -78,7 +86,11 @@ function ReceiptForm({ order, onDone }: { order: OrderRow; onDone: () => void })
 
   return (
     <form onSubmit={submit} className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2 text-xs">
-      <h4 className="font-bold text-amber-900">رفع سند التحويل:</h4>
+      <h4 className="font-bold text-amber-900">رفع السند النهائي PAID:</h4>
+      <p className="text-destructive">شاشة تأكيد السداد المسبقة مرفوضة؛ السند يخضع للفحص ثم لمطابقة كشف الحساب لدى التاجر.</p>
+      <p>وجهة السداد: <strong dir="ltr">{order.payment_destination}</strong> — {order.payment_recipient_name}</p>
+      {order.expires_at && <p>آخر موعد للسداد: {new Date(order.expires_at).toLocaleString('ar-YE')}</p>}
+      <ReceiptGuide />
       <input
         type="text"
         required
@@ -100,7 +112,7 @@ function ReceiptForm({ order, onDone }: { order: OrderRow; onDone: () => void })
       <label className="flex items-center gap-2 bg-white border rounded-lg p-2 cursor-pointer text-gray-600">
         <Upload className="w-4 h-4 text-[#15803D]" />
         <span>{file ? file.name : "إرفاق صورة السند *"}</span>
-        <input type="file" required accept="image/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <input type="file" required accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
       </label>
       <button
         type="submit"
@@ -214,7 +226,7 @@ function OrdersPage() {
                 <p className="text-gray-500">🙍🏻‍♂️ مندوب التوصيل: {order.courier_name}</p>
               )}
 
-              {order.status === "pending_payment" && (
+              {["pending_payment","awaiting_payment"].includes(order.status) && (
                 <ReceiptForm
                   order={order}
                   onDone={() => queryClient.invalidateQueries({ queryKey: ["my-orders"] })}
