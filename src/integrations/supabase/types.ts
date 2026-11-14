@@ -35,6 +35,59 @@ export type Database = {
         }
         Relationships: []
       }
+      credit_accounts: {
+        Row: {
+          approved_at: string
+          is_active: boolean
+          user_id: string
+        }
+        Insert: {
+          approved_at?: string
+          is_active?: boolean
+          user_id: string
+        }
+        Update: {
+          approved_at?: string
+          is_active?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
+      order_financials: {
+        Row: {
+          commission_rate: number
+          commission_yer: number
+          created_at: string
+          merchant_net_yer: number
+          order_id: string
+          total_yer: number
+        }
+        Insert: {
+          commission_rate?: number
+          commission_yer: number
+          created_at?: string
+          merchant_net_yer: number
+          order_id: string
+          total_yer: number
+        }
+        Update: {
+          commission_rate?: number
+          commission_yer?: number
+          created_at?: string
+          merchant_net_yer?: number
+          order_id?: string
+          total_yer?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_financials_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_items: {
         Row: {
           id: string
@@ -93,11 +146,15 @@ export type Database = {
           created_at: string
           customer_name: string
           customer_phone: string
+          expires_at: string | null
           id: string
           invoice_number: string
           merchant_net_yer: number
           neighborhood: string
+          payment_destination: string | null
           payment_method: string
+          payment_recipient_name: string | null
+          reservation_active: boolean
           status: string
           street: string | null
           subtotal_yer: number
@@ -113,11 +170,15 @@ export type Database = {
           created_at?: string
           customer_name: string
           customer_phone: string
+          expires_at?: string | null
           id?: string
           invoice_number: string
           merchant_net_yer: number
           neighborhood: string
+          payment_destination?: string | null
           payment_method: string
+          payment_recipient_name?: string | null
+          reservation_active?: boolean
           status?: string
           street?: string | null
           subtotal_yer: number
@@ -133,11 +194,15 @@ export type Database = {
           created_at?: string
           customer_name?: string
           customer_phone?: string
+          expires_at?: string | null
           id?: string
           invoice_number?: string
           merchant_net_yer?: number
           neighborhood?: string
+          payment_destination?: string | null
           payment_method?: string
+          payment_recipient_name?: string | null
+          reservation_active?: boolean
           status?: string
           street?: string | null
           subtotal_yer?: number
@@ -150,32 +215,41 @@ export type Database = {
         Row: {
           amount_yer: number
           created_at: string
+          extracted_data: Json | null
           id: string
           image_path: string | null
+          image_sha256: string | null
           order_id: string
           reference_number: string
           rejection_reason: string | null
           status: string
+          transfer_at: string | null
         }
         Insert: {
           amount_yer: number
           created_at?: string
+          extracted_data?: Json | null
           id?: string
           image_path?: string | null
+          image_sha256?: string | null
           order_id: string
           reference_number: string
           rejection_reason?: string | null
           status?: string
+          transfer_at?: string | null
         }
         Update: {
           amount_yer?: number
           created_at?: string
+          extracted_data?: Json | null
           id?: string
           image_path?: string | null
+          image_sha256?: string | null
           order_id?: string
           reference_number?: string
           rejection_reason?: string | null
           status?: string
+          transfer_at?: string | null
         }
         Relationships: [
           {
@@ -189,6 +263,7 @@ export type Database = {
       }
       products: {
         Row: {
+          base_price_yer: number | null
           category_id: string | null
           created_at: string
           id: string
@@ -199,10 +274,13 @@ export type Database = {
           name: string
           price_yer: number
           sales_count: number
+          sales_quantity: number
           stock: number
+          stock_quantity: number
           unit_type: string
         }
         Insert: {
+          base_price_yer?: number | null
           category_id?: string | null
           created_at?: string
           id?: string
@@ -213,10 +291,13 @@ export type Database = {
           name: string
           price_yer: number
           sales_count?: number
+          sales_quantity?: number
           stock?: number
+          stock_quantity?: number
           unit_type?: string
         }
         Update: {
+          base_price_yer?: number | null
           category_id?: string | null
           created_at?: string
           id?: string
@@ -227,7 +308,9 @@ export type Database = {
           name?: string
           price_yer?: number
           sales_count?: number
+          sales_quantity?: number
           stock?: number
+          stock_quantity?: number
           unit_type?: string
         }
         Relationships: [
@@ -403,6 +486,7 @@ export type Database = {
           rate: number
         }[]
       }
+      expire_halima_orders: { Args: never; Returns: number }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -411,9 +495,35 @@ export type Database = {
         Returns: boolean
       }
       next_invoice_number: { Args: never; Returns: string }
+      place_halima_order: {
+        Args: {
+          _customer_name: string
+          _customer_phone: string
+          _items: Json
+          _neighborhood: string
+          _notes: string
+          _payment_method: string
+          _street: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       process_whatsapp_events: {
         Args: { _message_id?: string }
         Returns: number
+      }
+      review_halima_receipt: {
+        Args: { _approved: boolean; _reason: string; _receipt_id: string }
+        Returns: undefined
+      }
+      transition_halima_order: {
+        Args: {
+          _courier_name: string
+          _courier_phone: string
+          _id: string
+          _status: string
+        }
+        Returns: undefined
       }
     }
     Enums: {
