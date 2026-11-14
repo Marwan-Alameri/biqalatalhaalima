@@ -143,7 +143,7 @@ export default function StoreApp() {
         }
         return prev.map((i) => (i.product.id === product.id ? { ...i, quantity: Math.min(product.stock, i.quantity + (/كيلو|كجم|كغ/.test(product.unit_type) ? 0.25 : 1)) } : i));
       }
-      return [...prev, { product, quantity: /كيلو|كجم|كغ/.test(product.unit_type) ? 0.25 : 1 }];
+      return [...prev, { product, quantity: Math.min(product.stock, /كيلو|كجم|كغ/.test(product.unit_type) ? 0.25 : 1) }];
     });
   };
 
