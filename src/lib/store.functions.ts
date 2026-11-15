@@ -168,7 +168,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
   .inputValidator(input => z.object({orderId:z.string().uuid(),status:z.enum(['preparing','out_for_delivery','delivered','cancelled']),courierName:z.string().trim().max(100).optional(),courierPhone:z.string().trim().max(20).optional()}).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertRole(supabase, userId, ["platform_owner", "store_owner", "store_manager"]);
+    const actorRole = await assertRole(supabase, userId, ["platform_owner", "store_owner", "store_manager"]);
+    if (actorRole === 'store_manager' && data.status === 'cancelled') throw new Error('المدير التشغيلي لا يملك صلاحية إلغاء الطلب');
 
     const allowed = ["confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"];
     if (!allowed.includes(data.status)) throw new Error("حالة غير صالحة");
