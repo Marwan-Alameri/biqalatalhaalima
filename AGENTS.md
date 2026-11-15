@@ -32,7 +32,7 @@ use the editor.
 ## Architecture
 
 - Orders are created through a service-only transactional database RPC called by authenticated server functions; prices derive from base product prices, fractional stock is locked, financials are isolated, and expired reservations are released atomically to prevent tampering and double-selling.
-- Roles live in `public.user_roles` (`platform_owner` = Taksib, `store_manager` = grocer, `customer`); checked via `public.has_role` in server functions, never client-side.
+- Roles live in public.user_roles; platform_owner is a legacy platform-admin alias, store_owner manages store finances and settings, and store_manager is operational only; server role checks and RLS enforce all privileges.
 - The merchant phone in `store_settings` (`is_public = false`) is server-only; customer-facing UI must never show store contact details — support is "منصة تكسيب" only.
 - WhatsApp sends use approved templates through the linked gateway; persist provider IDs and signed callbacks, reconcile in database transactions, and retry deferred callbacks on subsequent deliveries. Ambiguous sends require operator review, never blind retries.
 - Uploaded receipts remain pending manual review until official bank evidence is connected; client fields and images must never be treated as proof of PAID settlement.
@@ -40,3 +40,7 @@ use the editor.
 - Receipt insertion locks the order and atomically updates submission state in a database trigger; canonical bank references have a global unique index, including direct Data API writes.
 - Receipt images stay private; server-side extraction and SHA-256 checks gate submission, and only role-authorized transactional review advances an order to processing because image analysis does not establish settlement.
 - The first-visit guide reads its store-specific localStorage key only after hydration and stores acknowledgement on every dismissal to avoid SSR mismatches.
+
+- Credit ordering locks the credit account and writes append-only ledger entries; platform-approved limits and idempotent repayment references prevent overdrafts and duplicate credits.
+- Earned commission is immutable after receipt validation or credit acceptance, distinct from settlement and retained on cancellation.
+- Sitemap inventory derives from explicit route staticData decisions; public SEO settings use a session-free publishable client and never expose private contact settings.
