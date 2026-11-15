@@ -284,7 +284,7 @@ export const getFinancialReport = createServerFn({ method: "POST" })
   .inputValidator((input: { from?: string | undefined; to?: string | undefined }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertRole(supabase, userId, ["platform_owner"]);
+    await assertRole(supabase, userId, ["platform_owner", "store_owner"]);
 
     let query = supabase
       .from("orders")
@@ -299,9 +299,9 @@ export const getFinancialReport = createServerFn({ method: "POST" })
 
     const totals = (rows ?? []).reduce(
       (acc, r) => ({
-        sales: acc.sales + r.total_yer,
+        sales: acc.sales + (r.status === "cancelled" ? 0 : r.total_yer),
         commission: acc.commission + r.commission_yer,
-        merchantNet: acc.merchantNet + r.merchant_net_yer,
+        merchantNet: acc.merchantNet + (r.status === "cancelled" ? 0 : r.merchant_net_yer),
         count: acc.count + 1,
       }),
       { sales: 0, commission: 0, merchantNet: 0, count: 0 },
@@ -312,5 +312,5 @@ export const getFinancialReport = createServerFn({ method: "POST" })
 
 export const manageCredit = createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
  .inputValidator(input=>z.object({userId:z.string().uuid(),action:z.enum(["request","approve","reject","disable","repay"]),amount:z.number().int().min(0).max(100000000),reference:z.string().trim().max(100).default(""),requestId:z.string().uuid().optional()}).parse(input))
- .handler(async({data,context})=>{ await assertRole(context.supabase,context.userId,data.action==="request"?["platform_owner","store_owner"]:["platform_owner"]); const {supabaseAdmin}=await import("@/integrations/supabase/client.server"); const {error}=await supabaseAdmin.rpc("manage_credit",{_actor:context.userId,_user:data.userId,_action:data.action,_amount:data.amount,_reference:data.reference,_request:data.requestId}); if(error)throw new Error(error.message); return {ok:true}; });
+ .handler(async({data,context})=>{ await assertRole(context.supabase,context.userId,data.action==="request"?["platform_owner","store_owner"]:["platform_owner"]); const {supabaseAdmin}=await import("@/integrations/supabase/client.server"); const {error}=await supabaseAdmin.rpc("manage_credit",{_actor:context.userId,_user:data.userId,_action:data.action,_amount:data.amount,_reference:data.reference,...(data.requestId?{_request:data.requestId}:{})}); if(error)throw new Error(error.message); return {ok:true}; });
 export const getCreditData = createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).handler(async({context})=>{ const [accounts,ledger,requests]=await Promise.all([context.supabase.from("credit_accounts").select("*"),context.supabase.from("credit_ledger").select("*,orders(invoice_number)").order("id",{ascending:false}),context.supabase.from("credit_requests").select("*").order("created_at",{ascending:false})]); if(accounts.error||ledger.error||requests.error)throw new Error("تعذر تحميل كشف الحساب"); return {accounts:accounts.data??[],ledger:ledger.data??[],requests:requests.data??[]}; });
