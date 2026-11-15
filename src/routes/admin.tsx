@@ -12,16 +12,18 @@ import {
   upsertProduct,
   deleteProduct,
   updateStoreSettings,
-  setCreditEligibility,
 } from "@/lib/store.functions";
 import { AuthModal } from "@/components/AuthModal";
 import type { Session } from "@supabase/supabase-js";
 import { sendPendingWhatsApp } from '@/lib/whatsapp.functions';
 import { Button } from '@/components/ui/button';
+import { CreditPanel } from '@/components/CreditPanel';
 
 export const Route = createFileRoute("/admin")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
+      { name: 'robots', content: 'noindex, nofollow' },
       { title: "لوحة التحكم | بقالة الحالمة" },
       { name: "description", content: "لوحة تحكم متجر بقالة الحالمة: الطلبات والمخزون والتقارير." },
       { property: "og:title", content: "لوحة التحكم | بقالة الحالمة" },
@@ -35,7 +37,7 @@ export const Route = createFileRoute("/admin")({
 
 const STATUS_LABELS: Record<string, string> = {
   awaiting_payment:"بانتظار السداد",
-  payment_review:"بانتظار مطابقة كشف الحساب",
+  payment_review:"جاري المطابقة والقبول",
   processing:"قيد التجهيز",
   pending_payment: "بانتظار السند",
   receipt_submitted: "السند قيد المراجعة",
@@ -53,7 +55,7 @@ type Product = AdminData["products"][number];
 function OrdersTab({ orders, role, refresh }: { orders: Order[]; role: string; refresh: () => void }) {
   const [courier, setCourier] = useState<Record<string, { name: string; phone: string }>>({});
 
-  const setStatus = async (orderId: string, status: string) => {
+  const setStatus = async (orderId: string, status: 'preparing'|'out_for_delivery'|'delivered'|'cancelled') => {
     try {
       const c = courier[orderId] ?? { name: "", phone: "" };
       await updateOrderStatus({ data: { orderId, status, courierName: c.name, courierPhone: c.phone } });
@@ -106,7 +108,7 @@ function OrdersTab({ orders, role, refresh }: { orders: Order[]; role: string; r
                 {order.address_notes ? ` (${order.address_notes})` : ""}
               </p>
               <p className="text-muted-foreground" dir="ltr">معرّف العميل: {order.user_id}</p>
-              <p>💳 {order.payment_method === "haseb" ? "حاسب / بنك الكريمي" : "حساب بالريال اليمني / بنك الكريمي"}</p>
+              <p>💳 {order.payment_method === 'credit' ? 'الشراء بالآجل المعتمد' : order.payment_method === "haseb" ? "حاسب / بنك الكريمي" : "حساب بالريال اليمني / بنك الكريمي"}</p>
             </div>
 
             <div className="border-t pt-2 space-y-0.5">
@@ -130,7 +132,7 @@ function OrdersTab({ orders, role, refresh }: { orders: Order[]; role: string; r
               )}
             </div>
 
-            {receipt && (
+            {receipt && role !== 'store_manager' && (
               <div className="bg-blue-50 border border-blue-100 rounded-xl p-2.5 space-y-1.5">
                 <p className="font-bold text-blue-900">
                   سند الدفع: مرجع <span dir="ltr">{receipt.reference_number}</span> — مبلغ{" "}
@@ -183,17 +185,10 @@ function OrdersTab({ orders, role, refresh }: { orders: Order[]; role: string; r
                 className="p-1.5 border rounded-lg flex-1 min-w-[100px]"
                 dir="ltr"
               />
-              <select
-                value={order.status}
-                onChange={(e) => setStatus(order.id, e.target.value)}
-                className="p-1.5 border rounded-lg bg-white font-bold"
-              >
-                {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+              {['processing','confirmed','preparing'].includes(order.status) && <Button size="sm" onClick={()=>setStatus(order.id,'preparing')}>قيد التجهيز</Button>}
+              {['processing','confirmed','preparing'].includes(order.status) && <Button size="sm" variant="outline" onClick={()=>setStatus(order.id,'out_for_delivery')}>في الطريق</Button>}
+              {order.status==='out_for_delivery' && <Button size="sm" onClick={()=>setStatus(order.id,'delivered')}>تم التسليم</Button>}
+              {!['cancelled','delivered'].includes(order.status)&&role!=='store_manager'&&<Button size="sm" variant="destructive" onClick={()=>{if(window.confirm('إلغاء الطلب؟ العمولة المكتسبة لا تُعاد.'))setStatus(order.id,'cancelled');}}>ملغي</Button>}
             </div>
           </div>
         );
@@ -540,8 +535,6 @@ function ReportsTab() {
 }
 
 function SettingsTab({ settings, refresh }: { settings: AdminData["settings"]; refresh: () => void }) {
-  const [creditUserId,setCreditUserId]=useState("");
-  const [creditActive,setCreditActive]=useState(true);
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(settings.map((s) => [s.key, s.value])),
   );
@@ -552,6 +545,8 @@ function SettingsTab({ settings, refresh }: { settings: AdminData["settings"]; r
     { key: "bank_account_number", label: "رقم الحساب البنكي (بنك الكريمي)" },
     { key: "account_holder_name", label: "اسم صاحب الحساب" },
     { key: "merchant_phone", label: "هاتف التاجر (لإشعارات البوت فقط — لا يظهر للعملاء)" },
+    { key: 'google_site_verification', label: 'رمز تحقق Google Search Console' },
+    { key: 'opening_hours', label: 'مواعيد العمل المعتمدة (مثال: Sa-Th 08:00-22:00)' },
   ];
 
   const save = async () => {
@@ -566,12 +561,6 @@ function SettingsTab({ settings, refresh }: { settings: AdminData["settings"]; r
 
   return (
     <div className="bg-white rounded-2xl border p-4 space-y-3 text-xs max-w-md">
-      <section className="border-b pb-3 space-y-2">
-        <h3 className="font-bold">اعتماد حساب آجل</h3>
-        <input value={creditUserId} onChange={e=>setCreditUserId(e.target.value)} placeholder="معرّف العميل من الطلب" className="w-full border rounded-md p-2" dir="ltr" />
-        <label className="flex gap-2"><input type="checkbox" checked={creditActive} onChange={e=>setCreditActive(e.target.checked)}/>حساب معتمد</label>
-        <Button variant="outline" onClick={async()=>{try{await setCreditEligibility({data:{userId:creditUserId,active:creditActive}});toast.success('تم تحديث اعتماد الحساب الآجل');}catch(e){toast.error(e instanceof Error?e.message:'تعذر الحفظ');}}}>حفظ اعتماد الآجل</Button>
-      </section>
       {fields.map((f) => (
         <label key={f.key} className="block space-y-1">
           <span className="text-gray-500 font-bold">{f.label}</span>
@@ -639,6 +628,7 @@ function AdminPage() {
     queryKey: ["admin-data"],
     queryFn: () => getAdminData(),
     enabled: !!session,
+    refetchInterval: 10000,
     retry: false,
   });
 
@@ -676,10 +666,11 @@ function AdminPage() {
     );
   }
 
-  const isOwner = data?.role === "platform_owner";
+  const isOwner = data?.role === "platform_owner" || data?.role === 'platform_admin';
+  const storeOwner = isOwner || data?.role === 'store_owner';
   const tabs = [
     { id: "orders", label: "الطلبات" },
-    { id: "products", label: "المنتجات والمخزون" },
+    ...(storeOwner ? [{ id: "products", label: "المنتجات والمخزون" },{id:'credit',label:'حسابات الآجل'}] : []),
     ...(isOwner
       ? [
           { id: "reports", label: "التقارير المالية" },
@@ -726,6 +717,7 @@ function AdminPage() {
         {data && isOwner && tab === "reports" && <ReportsTab />}
         {data && isOwner && tab === "settings" && <SettingsTab settings={data.settings} refresh={refresh} />}
         {data && isOwner && tab === "whatsapp" && <WhatsappTab logs={data.whatsappLogs} />}
+        {data && storeOwner && tab === 'credit' && <CreditPanel role={data.role}/>}
       </main>
     </div>
   );
