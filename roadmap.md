@@ -1,5 +1,10 @@
 # Requested work
 
+- [ ] Link order statuses, irreversible earned commission and customer updates.
+- [ ] Add owner-requested, platform-approved credit limits and append-only statements.
+- [ ] Separate platform, store-owner and operational-manager permissions.
+- [ ] Add Arabic SEO, automatic sitemap, search verification setting and publish.
+
 - [x] Add first-visit Taksib guide with four receipt instruction images and support link.
 - [x] Apply customer-funded fixed 1% pricing and isolate order financials.
 - [x] Add approved-credit checkout, transactional fractional stock reservations and 30-minute expiry.

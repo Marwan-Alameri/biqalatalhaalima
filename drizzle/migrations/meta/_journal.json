@@ -50,6 +50,13 @@
       "when": 1794628168142,
       "tag": "0006_enable_reservation_expiry_scheduler",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794782353227,
+      "tag": "0007_extend_store_roles",
+      "breakpoints": true
     }
   ]
 }
