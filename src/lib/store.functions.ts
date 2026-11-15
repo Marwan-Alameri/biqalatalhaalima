@@ -15,9 +15,9 @@ const createOrderSchema = z.object({
 async function assertRole(
   supabase: any,
   userId: string,
-  roles: Array<"platform_owner" | "store_manager">,
+  roles: Array<"platform_owner" | "platform_admin" | "store_owner" | "store_manager">,
 ) {
-  for (const role of roles) {
+  for (const role of roles.includes("platform_owner") ? ["platform_admin" as const, ...roles] : roles) {
     const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: role });
     if (data === true) return role;
   }
@@ -64,7 +64,7 @@ export const createOrder = createServerFn({ method: "POST" })
       });
     }
     const { recordNotifications } = await import('./whatsapp.server');
-    await recordNotifications(logs);
+    await recordNotifications(logs).catch(error => console.error("Order notification failed", error));
 
     return order;
   });
@@ -76,7 +76,7 @@ export const submitReceipt = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     if (!data.imagePath.startsWith(`${userId}/`)) throw new Error('صورة سند السداد مطلوبة');
-    const { data: order, error } = await supabase.from('orders').select('id,user_id,status,total_yer,created_at,expires_at,payment_destination,payment_recipient_name').eq('id',data.orderId).single();
+    const { data: order, error } = await supabase.from('orders').select('id,invoice_number,user_id,status,total_yer,created_at,expires_at,payment_destination,payment_recipient_name').eq('id',data.orderId).single();
     if (error || !order || order.user_id !== userId) throw new Error('الطلب غير موجود');
     if (!['awaiting_payment','pending_payment'].includes(order.status)) throw new Error('الطلب لا يقبل سنداً جديداً');
     if (order.expires_at && Date.now() > new Date(order.expires_at).getTime()) throw new Error('انتهت مهلة السداد');
@@ -102,7 +102,7 @@ export const submitReceipt = createServerFn({ method: "POST" })
     const { data: merchant } = await supabaseAdmin.from('store_settings').select('value').eq('key','merchant_phone').maybeSingle();
     if (merchant?.value) {
       const { recordNotifications } = await import('./whatsapp.server');
-      await recordNotifications([{ order_id: order.id, template:'halima_merchant_order_alert', recipient:merchant.value, parameters:[order.id, 'سند قيد مطابقة كشف الحساب', String(order.total_yer)], body:`سند قيد المراجعة؛ طابق كشف الحساب قبل اعتماد الطلب ${order.id}` }]);
+      await recordNotifications([{ order_id: order.id, template:'halima_merchant_order_alert', recipient:merchant.value, parameters:[order.invoice_number, 'جاري المطابقة والقبول', String(order.total_yer)], body:`سند قيد المراجعة؛ طابق كشف الحساب قبل اعتماد الطلب ${order.invoice_number}` }]).catch(error => console.error('Receipt notification failed',error));
     }
     return { ok:true };
   });
@@ -126,7 +126,7 @@ export const getAdminData = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    const role = await assertRole(supabase, userId, ["platform_owner", "store_manager"]);
+    const role = await assertRole(supabase, userId, ["platform_owner", "store_owner", "store_manager"]);
 
     const [{ data: orders, error: oErr }, { data: products, error: pErr }, { data: categories }] = await Promise.all([
       supabase
@@ -148,7 +148,7 @@ export const getAdminData = createServerFn({ method: "GET" })
       status: string;
       created_at: string;
     }> = [];
-    if (role === "platform_owner") {
+    if (role !== "store_manager") {
       const { data: s } = await supabase.from("store_settings").select("*");
       settings = s ?? [];
       const { data: w } = await supabase
@@ -156,7 +156,7 @@ export const getAdminData = createServerFn({ method: "GET" })
         .select("*")
         .order("created_at", { ascending: false })
         .limit(100);
-      whatsappLogs = w ?? [];
+      whatsappLogs = role === "store_owner" ? [] : w ?? [];
     }
 
     return { role, orders: orders ?? [], products: products ?? [], categories: categories ?? [], settings, whatsappLogs };
@@ -168,7 +168,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
   .inputValidator(input => z.object({orderId:z.string().uuid(),status:z.enum(['preparing','out_for_delivery','delivered','cancelled']),courierName:z.string().trim().max(100).optional(),courierPhone:z.string().trim().max(20).optional()}).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertRole(supabase, userId, ["platform_owner", "store_manager"]);
+    const actorRole = await assertRole(supabase, userId, ["platform_owner", "store_owner", "store_manager"]);
+    if (actorRole === 'store_manager' && data.status === 'cancelled') throw new Error('المدير التشغيلي لا يملك صلاحية إلغاء الطلب');
 
     const allowed = ["confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"];
     if (!allowed.includes(data.status)) throw new Error("حالة غير صالحة");
@@ -193,7 +194,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
       parameters: [order.customer_name, order.invoice_number, statusLabels[data.status] ?? data.status, data.courierName?.trim() || 'يُحدد لاحقاً'],
       recipient: order.customer_phone,
       body: `مرحباً ${order.customer_name} 👋\nتم تحديث حالة طلبك رقم ${order.invoice_number} في متجر بقالة الحالمة:\n📦 الحالة الحالية: ${statusLabels[data.status]}\n🙍🏻‍♂️ مندوب التوصيل: ${data.courierName?.trim() || "يُحدد لاحقاً"}\nشكراً لتسوقك معنا، ويسعدنا دائماً خدمتك.`,
-    }]);
+    }]).catch(error => console.error("Status notification failed",error));
 
     return { ok: true };
   });
@@ -204,12 +205,17 @@ export const reviewReceipt = createServerFn({ method: "POST" })
   .inputValidator(input => z.object({receiptId:z.string().uuid(),decision:z.enum(['approved','rejected']),reason:z.string().trim().max(500).optional()}).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertRole(supabase, userId, ["platform_owner", "store_manager"]);
+    await assertRole(supabase, userId, ["platform_owner", "store_owner"]);
 
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { error } = await supabaseAdmin.rpc('review_halima_receipt', { _receipt_id:data.receiptId, _approved:data.decision==='approved', _reason:data.reason?.trim() || 'سند غير مطابق' });
     if (error) throw new Error(error.message);
 
+    const { data: order } = await supabase.from("payment_receipts").select("order_id").eq("id",data.receiptId).single();
+    if (order) {
+      const { data: customer } = await supabase.from("orders").select("id,customer_name,customer_phone,invoice_number").eq("id",order.order_id).single();
+      if(customer) { const { recordNotifications } = await import("./whatsapp.server"); await recordNotifications([{order_id:customer.id,template:"halima_order_status_update",recipient:customer.customer_phone,parameters:[customer.customer_name,customer.invoice_number,data.decision==="approved"?"قيد التجهيز":"ملغي","يحدد لاحقاً"],body:data.decision==="approved"?"تم اعتماد السند وقيد التجهيز":"تم رفض السند وإلغاء الطلب"}]).catch(error=>console.error("Review notification failed",error)); }
+    }
     return { ok: true };
   });
 
@@ -219,7 +225,7 @@ export const upsertProduct = createServerFn({ method: "POST" })
   .inputValidator(input => z.object({id:z.string().uuid().optional(),name:z.string().trim().min(1).max(200),categoryId:z.string().uuid().nullable().optional(),unitType:z.string().trim().min(1).max(50),priceYer:z.number().int().min(0).max(100000000),stock:z.number().min(0).max(1000000),imageUrl:z.union([z.string().url(),z.literal('')]).optional(),isOffer:z.boolean().optional(),isActive:z.boolean().optional(),lowStockThreshold:z.number().int().min(0).optional()}).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertRole(supabase, userId, ["platform_owner", "store_manager"]);
+    await assertRole(supabase, userId, ["platform_owner", "store_owner"]);
     if (!data.name?.trim() || !(Number(data.priceYer) >= 0)) throw new Error("بيانات المنتج غير مكتملة");
 
     const row = {
@@ -248,7 +254,7 @@ export const deleteProduct = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertRole(supabase, userId, ["platform_owner", "store_manager"]);
+    await assertRole(supabase, userId, ["platform_owner", "store_owner"]);
     const { error } = await supabase.from("products").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -260,10 +266,11 @@ export const updateStoreSettings = createServerFn({ method: "POST" })
   .inputValidator((input: { settings: Array<{ key: string; value: string }> }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertRole(supabase, userId, ["platform_owner"]);
+    const role = await assertRole(supabase, userId, ["platform_owner", "store_owner"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     for (const s of data.settings) {
-      if (!['haseb_point_number','haseb_point_name','bank_account_number','account_holder_name','merchant_phone'].includes(s.key)) throw new Error('إعداد غير مسموح');
+      if (!['haseb_point_number','haseb_point_name','bank_account_number','account_holder_name','merchant_phone','google_site_verification','opening_hours'].includes(s.key)) throw new Error('إعداد غير مسموح');
+      if (role === "store_owner" && ["merchant_phone","google_site_verification"].includes(s.key)) throw new Error("Forbidden");
       const { error } = await supabaseAdmin
         .from("store_settings")
         .upsert({ key: s.key, value: s.value.trim(), is_public: s.key !== 'merchant_phone' });
@@ -278,25 +285,24 @@ export const getFinancialReport = createServerFn({ method: "POST" })
   .inputValidator((input: { from?: string | undefined; to?: string | undefined }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertRole(supabase, userId, ["platform_owner"]);
+    await assertRole(supabase, userId, ["platform_owner", "store_owner"]);
 
     let query = supabase
       .from("orders")
       .select("invoice_number, total_yer, status, created_at, order_financials(*)")
-      .not("status", "eq", "cancelled")
       .order("created_at", { ascending: false });
     if (data.from) query = query.gte("created_at", data.from);
     if (data.to) query = query.lte("created_at", data.to);
 
     const { data: result, error } = await query;
-    const rows = (result ?? []).map(r => ({ ...r, commission_rate:r.order_financials?.commission_rate ?? 0, commission_yer:r.order_financials?.commission_yer ?? 0, merchant_net_yer:r.order_financials?.merchant_net_yer ?? 0 }));
+    const rows = (result ?? []).map(r => ({ ...r, commission_rate:r.order_financials?.commission_rate ?? 0, commission_yer:r.order_financials?.commission_earned_at ? r.order_financials.commission_yer : 0, merchant_net_yer:r.order_financials?.merchant_net_yer ?? 0 }));
     if (error) throw new Error(error.message);
 
     const totals = (rows ?? []).reduce(
       (acc, r) => ({
-        sales: acc.sales + r.total_yer,
+        sales: acc.sales + (r.status === "cancelled" ? 0 : r.total_yer),
         commission: acc.commission + r.commission_yer,
-        merchantNet: acc.merchantNet + r.merchant_net_yer,
+        merchantNet: acc.merchantNet + (r.status === "cancelled" ? 0 : r.merchant_net_yer),
         count: acc.count + 1,
       }),
       { sales: 0, commission: 0, merchantNet: 0, count: 0 },
@@ -305,11 +311,7 @@ export const getFinancialReport = createServerFn({ method: "POST" })
     return { rows: rows ?? [], totals };
   });
 
-export const setCreditEligibility = createServerFn({ method:'POST' }).middleware([requireSupabaseAuth])
-  .inputValidator(input => z.object({ userId:z.string().uuid(), active:z.boolean() }).parse(input))
-  .handler(async ({data,context}) => {
-    await assertRole(context.supabase,context.userId,['platform_owner']);
-    const {error}=await context.supabase.from('credit_accounts').upsert({user_id:data.userId,is_active:data.active});
-    if(error) throw new Error(error.message);
-    return {ok:true};
-  });
+export const manageCredit = createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+ .inputValidator(input=>z.object({userId:z.string().uuid(),action:z.enum(["request","approve","reject","disable","repay"]),amount:z.number().int().min(0).max(100000000),reference:z.string().trim().max(100).default(""),requestId:z.string().uuid().optional()}).parse(input))
+ .handler(async({data,context})=>{ await assertRole(context.supabase,context.userId,data.action==="request"?["platform_owner","store_owner"]:["platform_owner"]); const {supabaseAdmin}=await import("@/integrations/supabase/client.server"); const {error}=await supabaseAdmin.rpc("manage_credit",{_actor:context.userId,_user:data.userId,_action:data.action,_amount:data.amount,_reference:data.reference,...(data.requestId?{_request:data.requestId}:{})}); if(error)throw new Error(error.message); return {ok:true}; });
+export const getCreditData = createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).handler(async({context})=>{ const [accounts,ledger,requests]=await Promise.all([context.supabase.from("credit_accounts").select("*"),context.supabase.from("credit_ledger").select("*,orders(invoice_number)").order("id",{ascending:false}),context.supabase.from("credit_requests").select("*").order("created_at",{ascending:false})]); if(accounts.error||ledger.error||requests.error)throw new Error("تعذر تحميل كشف الحساب"); return {accounts:accounts.data??[],ledger:ledger.data??[],requests:requests.data??[]}; });

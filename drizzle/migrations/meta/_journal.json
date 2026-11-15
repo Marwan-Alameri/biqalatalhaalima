@@ -64,6 +64,13 @@
       "when": 1794782397753,
       "tag": "0008_credit_ledger_earned_commission_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794783684081,
+      "tag": "0009_receipt_access_and_credit_repayment_safety",
+      "breakpoints": true
     }
   ]
 }

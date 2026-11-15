@@ -1,9 +1,12 @@
 # Requested work
 
-- [ ] Link order statuses, irreversible earned commission and customer updates.
-- [ ] Add owner-requested, platform-approved credit limits and append-only statements.
-- [ ] Separate platform, store-owner and operational-manager permissions.
-- [ ] Add Arabic SEO, automatic sitemap, search verification setting and publish.
+- [x] Link order statuses, irreversible earned commission and customer-page refresh.
+- [x] Add owner-requested, platform-approved credit limits and append-only statements; rollback tests and owner proposal UI verified.
+- [x] Separate platform, store-owner and operational-manager permissions.
+- [x] Add Arabic SEO, automatic sitemap, search verification setting and request publication.
+- [ ] Send receipt image through WhatsApp (blocked on approved image template and sample media upload required by Meta; text alerts and private dashboard receipt remain available).
+- [ ] Complete search verification and structured opening hours (blocked on user verification code and actual hours).
+- [ ] Verify newly published deployment (publication requested; completion not confirmed).
 
 - [x] Add first-visit Taksib guide with four receipt instruction images and support link.
 - [x] Apply customer-funded fixed 1% pricing and isolate order financials.
@@ -18,6 +21,6 @@
 - [ ] Obtain official bank verification documentation and access (blocked on user/provider).
 - [ ] Implement atomic receipt verification using trusted bank evidence; never treat user-entered fields or screenshots as proof of settlement.
 - [x] Implement WhatsApp sending, durable signed callbacks, reconciliation and recovery; create store-specific templates.
-- [ ] Activate real WhatsApp sends and delivery tracking (blocked on template approval, publishing and Incoming messages destination selection).
+- [ ] Verify real WhatsApp delivery and callback destination (three text templates now APPROVED; Incoming messages destination and recipient delivery unverified).
 - [x] Verify owner dashboard, payment settings and local signed/unsigned callback persistence.
 - [ ] Verify official-bank receipt acceptance and live WhatsApp delivery (blocked on bank documentation and approved templates).

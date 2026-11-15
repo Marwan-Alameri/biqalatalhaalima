@@ -32,10 +32,21 @@ BEGIN
   UPDATE public.orders SET expires_at=now()-interval '1 second' WHERE id=oid;
   PERFORM public.expire_halima_orders();
   IF (SELECT stock_quantity FROM public.products WHERE id=p)<>available+100 OR (SELECT status FROM public.orders WHERE id=oid)<>'cancelled' THEN RAISE EXCEPTION 'Expiry must restore reserved stock'; END IF;
-  INSERT INTO public.credit_accounts(user_id,is_active) VALUES(u,true) ON CONFLICT(user_id) DO UPDATE SET is_active=true;
+  INSERT INTO public.credit_accounts(user_id,is_active,credit_limit_yer) VALUES(u,true,101000) ON CONFLICT(user_id) DO UPDATE SET is_active=true,credit_limit_yer=101000;
   o:=public.place_halima_order(u,jsonb_build_array(jsonb_build_object('productId',p,'quantity',100)),'rule test','700000000','test','','','credit');
   SELECT * INTO f FROM public.order_financials WHERE order_id=(o->>'id')::uuid;
   IF f.total_yer<>101000 OR f.commission_yer<>1000 OR f.commission_rate<>0.01 OR o->>'status'<>'processing' THEN RAISE EXCEPTION 'Approved credit must keep one percent and process immediately'; END IF;
+  oid:=(o->>'id')::uuid;
+  IF (SELECT balance_yer FROM public.credit_ledger WHERE order_id=oid AND entry_type='DEBIT')<>101000 THEN RAISE EXCEPTION 'Debit must record full invoice'; END IF;
+  blocked:=false;
+  BEGIN PERFORM public.place_halima_order(u,jsonb_build_array(jsonb_build_object('productId',p,'quantity',1)),'rule test','700000000','test','','','credit'); EXCEPTION WHEN OTHERS THEN blocked:=true; END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Approved limit must block overdraft'; END IF;
+  blocked:=false;
+  BEGIN UPDATE public.credit_ledger SET amount_yer=1 WHERE order_id=oid; EXCEPTION WHEN OTHERS THEN blocked:=true; END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Ledger updates must be blocked'; END IF;
+  PERFORM public.transition_halima_order(oid,'cancelled','','');
+  IF (SELECT commission_earned_at FROM public.order_financials WHERE order_id=oid) IS NULL OR (SELECT commission_yer FROM public.order_financials WHERE order_id=oid)<>1000 THEN RAISE EXCEPTION 'Cancellation must retain earned commission'; END IF;
+  IF (SELECT sum(CASE WHEN entry_type='DEBIT' THEN amount_yer ELSE -amount_yer END) FROM public.credit_ledger WHERE order_id=oid)<>0 THEN RAISE EXCEPTION 'Cancellation needs a compensating ledger credit'; END IF;
   RAISE EXCEPTION 'ROLLBACK_TEST_SUCCESS';
  EXCEPTION WHEN OTHERS THEN
   IF SQLERRM<>'ROLLBACK_TEST_SUCCESS' THEN RAISE; END IF;

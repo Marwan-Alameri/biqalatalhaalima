@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 export const sendPendingWhatsApp = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: owner, error } = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'platform_owner' });
+    const { data: owner, error } = await context.supabase.rpc('is_platform_admin', { _user: context.userId });
     if (error || !owner) throw new Error('Forbidden');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { sendWhatsAppLog } = await import('./whatsapp.server');

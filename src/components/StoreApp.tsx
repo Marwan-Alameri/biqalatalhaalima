@@ -83,7 +83,9 @@ export default function StoreApp() {
     Promise.all([
       supabase.rpc("has_role", { _user_id: session.user.id, _role: "store_manager" }),
       supabase.rpc("has_role", { _user_id: session.user.id, _role: "platform_owner" }),
-    ]).then(([a, b]) => setIsAdmin(a.data === true || b.data === true));
+      supabase.rpc("has_role", { _user_id: session.user.id, _role: "platform_admin" }),
+      supabase.rpc("has_role", { _user_id: session.user.id, _role: "store_owner" }),
+    ]).then(results => setIsAdmin(results.some(r => r.data === true)));
   }, [session]);
 
   const { data: categories = [] } = useQuery({
@@ -110,7 +112,7 @@ export default function StoreApp() {
   const { data: settings = [] } = useQuery({
     queryKey: ["store-settings"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("store_settings").select("key, value");
+      const { data, error } = await supabase.from("store_settings").select("key, value").eq("is_public",true);
       if (error) throw error;
       return data as Array<{ key: string; value: string }>;
     },

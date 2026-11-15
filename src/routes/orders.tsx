@@ -8,10 +8,13 @@ import { getMyOrders, submitReceipt } from "@/lib/store.functions";
 import { ReceiptGuide } from "@/components/ReceiptGuide";
 import { AuthModal } from "@/components/AuthModal";
 import type { Session } from "@supabase/supabase-js";
+import { CreditPanel } from '@/components/CreditPanel';
 
 export const Route = createFileRoute("/orders")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
+      { name: 'robots', content: 'noindex, nofollow' },
       { title: "طلباتي | بقالة الحالمة" },
       { name: "description", content: "تابع طلباتك وارفع سندات الدفع في متجر بقالة الحالمة." },
       { property: "og:title", content: "طلباتي | بقالة الحالمة" },
@@ -25,7 +28,7 @@ export const Route = createFileRoute("/orders")({
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   awaiting_payment: { label:"بانتظار السداد — مهلة 30 دقيقة", color:"bg-amber-100 text-amber-800" },
-  payment_review: { label:"بانتظار مطابقة كشف الحساب", color:"bg-blue-100 text-blue-800" },
+  payment_review: { label:"جاري المطابقة والقبول", color:"bg-blue-100 text-blue-800" },
   processing: { label:"قيد التجهيز", color:"bg-emerald-100 text-emerald-800" },
   pending_payment: { label: "بانتظار السداد ورفع السند", color: "bg-amber-100 text-amber-800" },
   receipt_submitted: { label: "السند قيد المراجعة", color: "bg-blue-100 text-blue-800" },
@@ -143,6 +146,7 @@ function OrdersPage() {
     queryKey: ["my-orders"],
     queryFn: () => getMyOrders(),
     enabled: !!session,
+    refetchInterval: 10000,
   });
 
   if (session === undefined) return null;
@@ -180,6 +184,7 @@ function OrdersPage() {
       </header>
 
       <main className="max-w-md mx-auto md:max-w-4xl px-3 pt-4 space-y-4">
+        <CreditPanel />
         {isLoading && <p className="text-center text-gray-400 text-xs py-10">جارٍ التحميل...</p>}
         {!isLoading && orders.length === 0 && (
           <div className="text-center py-16 text-gray-400 text-sm">
