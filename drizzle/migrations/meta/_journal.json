@@ -57,6 +57,13 @@
       "when": 1794782353227,
       "tag": "0007_extend_store_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794782397753,
+      "tag": "0008_credit_ledger_earned_commission_permissions",
+      "breakpoints": true
     }
   ]
 }
