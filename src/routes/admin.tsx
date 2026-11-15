@@ -534,7 +534,7 @@ function ReportsTab() {
   );
 }
 
-function SettingsTab({ settings, refresh }: { settings: AdminData["settings"]; refresh: () => void }) {
+function SettingsTab({ settings, refresh, platform }: { settings: AdminData["settings"]; refresh: () => void; platform: boolean }) {
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(settings.map((s) => [s.key, s.value])),
   );
@@ -547,7 +547,7 @@ function SettingsTab({ settings, refresh }: { settings: AdminData["settings"]; r
     { key: "merchant_phone", label: "هاتف التاجر (لإشعارات البوت فقط — لا يظهر للعملاء)" },
     { key: 'google_site_verification', label: 'رمز تحقق Google Search Console' },
     { key: 'opening_hours', label: 'مواعيد العمل المعتمدة (مثال: Sa-Th 08:00-22:00)' },
-  ];
+  ].filter(f=>platform || !['merchant_phone','google_site_verification'].includes(f.key));
 
   const save = async () => {
     try {
@@ -670,7 +670,7 @@ function AdminPage() {
   const storeOwner = isOwner || data?.role === 'store_owner';
   const tabs = [
     { id: "orders", label: "الطلبات" },
-    ...(storeOwner ? [{ id: "products", label: "المنتجات والمخزون" },{id:'credit',label:'حسابات الآجل'}] : []),
+    ...(storeOwner ? [{ id: "products", label: "المنتجات والمخزون" },{id:'credit',label:'حسابات الآجل'}, ...(!isOwner?[{id:'reports',label:'مبيعات المتجر'},{id:'settings',label:'إعدادات الدفع'}]:[])] : []),
     ...(isOwner
       ? [
           { id: "reports", label: "التقارير المالية" },
@@ -687,7 +687,7 @@ function AdminPage() {
           <div>
             <h1 className="font-black text-[#15803D]">لوحة تحكم بقالة الحالمة</h1>
             <p className="text-[10px] text-gray-400">
-              {isOwner ? "مالك المنصة (تكسيب) — وصول كامل" : "مدير المتجر — الطلبات والمخزون"}
+              {isOwner ? "مالك المنصة (تكسيب) — وصول كامل" : storeOwner ? 'مالك المتجر — إدارة المتجر' : 'مدير تشغيلي — تجهيز وشحن الطلبات'}
             </p>
           </div>
           <Link to="/" className="text-xs font-bold text-[#15803D] flex items-center gap-1">
@@ -714,8 +714,8 @@ function AdminPage() {
         {isLoading && <p className="text-center text-gray-400 text-xs py-10">جارٍ التحميل...</p>}
         {data && tab === "orders" && <OrdersTab orders={data.orders} role={data.role} refresh={refresh} />}
         {data && tab === "products" && <ProductsTab products={data.products} categories={data.categories} refresh={refresh} />}
-        {data && isOwner && tab === "reports" && <ReportsTab />}
-        {data && isOwner && tab === "settings" && <SettingsTab settings={data.settings} refresh={refresh} />}
+        {data && storeOwner && tab === "reports" && <ReportsTab />}
+        {data && storeOwner && tab === "settings" && <SettingsTab settings={data.settings} refresh={refresh} platform={isOwner}/>}
         {data && isOwner && tab === "whatsapp" && <WhatsappTab logs={data.whatsappLogs} />}
         {data && storeOwner && tab === 'credit' && <CreditPanel role={data.role}/>}
       </main>
