@@ -382,6 +382,13 @@ function ProductsTab({ products, categories, refresh }: { products: Product[]; c
             onChange={(e) => setForm({ ...form, stock: e.target.value })}
             className="p-2 border rounded-xl"
           />
+          <input
+            placeholder="أو الصق رابط الصورة (https://...)"
+            value={form.imageUrl}
+            onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+            className="p-2 border rounded-xl md:col-span-2"
+            dir="ltr"
+          />
           <div className="flex items-center gap-2 md:col-span-2">
             {form.imageUrl && <img src={form.imageUrl} alt="صورة المنتج" className="w-14 h-14 rounded-xl object-cover border" />}
             <label className="px-3 py-2 bg-[#F97316] text-white font-bold rounded-xl cursor-pointer">

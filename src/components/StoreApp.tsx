@@ -56,6 +56,7 @@ export default function StoreApp() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [chosen, setChosen] = useState<Record<string, number>>({});
+  const [warnHidden, setWarnHidden] = useState(false);
   const [guideSignal, setGuideSignal] = useState(0);
 
   // بيانات إتمام الطلب
@@ -276,7 +277,7 @@ export default function StoreApp() {
           <div className="max-w-md mx-auto md:max-w-6xl flex items-center justify-between text-gray-700">
             <span className="flex items-center gap-1 text-[11px] font-semibold">
               <Truck className="w-3.5 h-3.5 text-[#F97316]" />
-              توصيل مجاني لكافة أحياء تعز
+              توصيل مجاني
             </span>
             {session && (
               <Link to="/orders" className="text-[#15803D] font-bold text-[10px] flex items-center gap-1">
@@ -286,13 +287,18 @@ export default function StoreApp() {
             )}
           </div>
         </div>
-      <div role="alert" className="bg-destructive text-destructive-foreground text-[11px] md:text-xs font-bold px-3 py-2 text-center flex items-center justify-center gap-2 flex-wrap">
+      {warnHidden ? (
+        <button onClick={() => setWarnHidden(false)} aria-label="إظهار التنبيه" className="fixed left-2 top-24 z-50 bg-destructive text-destructive-foreground rounded-full w-9 h-9 shadow-lg font-black">⚠️</button>
+      ) : (
+      <div role="alert" className="relative bg-destructive text-destructive-foreground text-[11px] md:text-xs font-bold px-8 py-2 text-center flex items-center justify-center gap-2 flex-wrap">
+        <button onClick={() => setWarnHidden(true)} aria-label="إخفاء التنبيه" className="absolute left-2 top-1.5 bg-background/20 rounded-full w-6 h-6 font-black">✕</button>
         <span className="block">⚠️ تنبيه: لا تقم بالدفع أولاً! أنشئ طلبك من المتجر، ثم ادفع وارفع صورة السند من صفحة «طلباتي».</span>
           <span className="block w-full">🔒 رقم جوالك لا يُرسل لأي أحد، ويُستخدم فقط لإرسال تحديثات طلبك وتأكيد الاستلام عبر بوت شركة تكسيب.</span>
         <button onClick={() => setGuideSignal((n) => n + 1)} className="bg-background text-destructive rounded-full px-3 py-0.5 font-black">
           تعليمات الشراء
         </button>
       </div>
+      )}
       </header>
 
       <main className="max-w-md mx-auto md:max-w-6xl px-3 pt-3">
@@ -451,6 +457,7 @@ export default function StoreApp() {
       <footer className="max-w-md mx-auto md:max-w-6xl px-3 mt-8 text-center">
         <p className="text-[10px] text-gray-400">بدعم وتشغيل منصة تكسيب للحلول الرقمية</p>
         <p className="text-[10px] text-gray-400">الدعم الفني: دعم منصة تكسيب للحلول الرقمية</p>
+        <a href="https://wa.me/967734370578?text=%D8%A3%D8%B1%D9%8A%D8%AF%20%D8%A7%D9%84%D8%A5%D8%A8%D9%84%D8%A7%D8%BA%20%D8%B9%D9%86%20%D9%85%D8%B4%D9%83%D9%84%D8%A9" target="_blank" rel="noopener noreferrer" className="inline-block mt-2 mb-20 md:mb-4 px-4 py-2 rounded-full bg-[#15803D] text-white text-xs font-bold">التواصل مع شركة تكسيب للإبلاغ عن أي مشكلة</a>
       </footer>
 
       {/* التنقل السفلي للجوال */}
