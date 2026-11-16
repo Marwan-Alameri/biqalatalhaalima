@@ -6,8 +6,9 @@ import { ReceiptGuide } from './ReceiptGuide';
 
 export const FIRST_VISIT_KEY = 'halima:first-visit-guide:v1';
 const supportUrl = 'https://wa.me/967734370578?text='+encodeURIComponent('مرحباً تكسيب، أحتاج مساعدة في الطلب من بقالة الحالمة');
-export function FirstVisitGuide({onLogin}:{onLogin:()=>void}) {
+export function FirstVisitGuide({onLogin,reopenSignal=0}:{onLogin:()=>void;reopenSignal?:number}) {
   const [open,setOpen] = useState(false);
+  useEffect(()=>{if(reopenSignal>0)setOpen(true);},[reopenSignal]);
   useEffect(()=>{try { setOpen(localStorage.getItem(FIRST_VISIT_KEY)!=='seen'); } catch {setOpen(true);} },[]);
   const dismiss=()=>{try {localStorage.setItem(FIRST_VISIT_KEY,'seen');} catch { /* private browser storage may be unavailable */ } setOpen(false);};
   return <Dialog open={open} onOpenChange={v=>{if(!v)dismiss();}}>
