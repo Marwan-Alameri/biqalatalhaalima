@@ -615,6 +615,7 @@ export type Database = {
         Args: { _message_id?: string }
         Returns: number
       }
+      reset_store_handover_data: { Args: never; Returns: number }
       review_halima_receipt: {
         Args: { _approved: boolean; _reason: string; _receipt_id: string }
         Returns: undefined

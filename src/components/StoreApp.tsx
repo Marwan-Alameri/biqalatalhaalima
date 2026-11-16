@@ -287,7 +287,8 @@ export default function StoreApp() {
           </div>
         </div>
       <div role="alert" className="bg-destructive text-destructive-foreground text-[11px] md:text-xs font-bold px-3 py-2 text-center flex items-center justify-center gap-2 flex-wrap">
-        <span>⚠️ تنبيه: لا تقم بالدفع أولاً! أنشئ طلبك من المتجر، ثم ادفع وارفع صورة السند من صفحة «طلباتي».</span>
+        <span className="block">⚠️ تنبيه: لا تقم بالدفع أولاً! أنشئ طلبك من المتجر، ثم ادفع وارفع صورة السند من صفحة «طلباتي».</span>
+          <span className="block w-full">🔒 رقم جوالك لا يُرسل لأي أحد، ويُستخدم فقط لإرسال تحديثات طلبك وتأكيد الاستلام عبر بوت شركة تكسيب.</span>
         <button onClick={() => setGuideSignal((n) => n + 1)} className="bg-background text-destructive rounded-full px-3 py-0.5 font-black">
           تعليمات الشراء
         </button>
