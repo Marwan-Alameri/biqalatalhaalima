@@ -1,0 +1,1 @@
+CREATE POLICY "Store owners read product images" ON storage.objects FOR SELECT TO authenticated USING (bucket_id='product-images' AND public.is_store_owner(auth.uid()));
