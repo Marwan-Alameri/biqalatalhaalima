@@ -358,6 +358,7 @@ export type Database = {
           is_offer: boolean
           low_stock_threshold: number
           name: string
+          price_options: Json
           price_yer: number
           sales_count: number
           sales_quantity: number
@@ -375,6 +376,7 @@ export type Database = {
           is_offer?: boolean
           low_stock_threshold?: number
           name: string
+          price_options?: Json
           price_yer: number
           sales_count?: number
           sales_quantity?: number
@@ -392,6 +394,7 @@ export type Database = {
           is_offer?: boolean
           low_stock_threshold?: number
           name?: string
+          price_options?: Json
           price_yer?: number
           sales_count?: number
           sales_quantity?: number

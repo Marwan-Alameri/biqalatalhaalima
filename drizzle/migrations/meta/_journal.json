@@ -71,6 +71,13 @@
       "when": 1794783684081,
       "tag": "0009_receipt_access_and_credit_repayment_safety",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794793166817,
+      "tag": "0010_product_price_options",
+      "breakpoints": true
     }
   ]
 }
