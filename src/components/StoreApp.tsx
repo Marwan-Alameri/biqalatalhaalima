@@ -292,13 +292,13 @@ export default function StoreApp() {
       {warnHidden ? (
         <DraggableWarningButton onOpen={() => setWarnHidden(false)} />
       ) : (
-      <div role="alert" className="relative bg-destructive text-destructive-foreground text-[11px] md:text-xs font-bold px-8 py-2 text-center flex items-center justify-center gap-2 flex-wrap">
+      <div role="alert" onClick={() => setWarnHidden(true)} className="relative bg-destructive text-destructive-foreground text-[11px] md:text-xs font-bold px-8 py-2 text-center flex items-center justify-center gap-2 flex-wrap cursor-pointer">
         <Button variant="ghost" size="icon" onClick={() => setWarnHidden(true)} aria-label="إخفاء التنبيه" className="absolute left-2 top-1.5 bg-background/20 rounded-full size-6 text-destructive-foreground"><X className="size-4" /></Button>
         <span className="block">⚠️ تنبيه: لا تقم بالدفع أولاً! أنشئ طلبك من المتجر، ثم ادفع وارفع صورة السند من صفحة «طلباتي».</span>
           <span className="block w-full">🔒 رقم جوالك لا يُرسل لأي أحد، ويُستخدم فقط لإرسال تحديثات طلبك وتأكيد الاستلام عبر بوت شركة تكسيب.</span>
-        <button onClick={() => setGuideSignal((n) => n + 1)} className="bg-background text-destructive rounded-full px-3 py-0.5 font-black">
+        <Button size="sm" onClick={(e) => { e.stopPropagation(); setGuideSignal((n) => n + 1); }} className="bg-background text-destructive rounded-full px-3 h-auto py-0.5 font-black">
           تعليمات الشراء
-        </button>
+        </Button>
       </div>
       )}
       </header>
