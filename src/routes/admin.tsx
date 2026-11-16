@@ -18,6 +18,7 @@ import type { Session } from "@supabase/supabase-js";
 import { sendPendingWhatsApp } from '@/lib/whatsapp.functions';
 import { Button } from '@/components/ui/button';
 import { CreditPanel } from '@/components/CreditPanel';
+import { UsersPanel } from '@/components/UsersPanel';
 
 export const Route = createFileRoute("/admin")({
   staticData: { sitemap: false },
@@ -628,7 +629,8 @@ function AdminPage() {
     queryKey: ["admin-data"],
     queryFn: () => getAdminData(),
     enabled: !!session,
-    refetchInterval: 10000,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: true,
     retry: false,
   });
 
@@ -676,6 +678,7 @@ function AdminPage() {
           { id: "reports", label: "التقارير المالية" },
           { id: "settings", label: "الإعدادات" },
           { id: "whatsapp", label: "سجل واتساب" },
+          { id: "users", label: "المستخدمون والصلاحيات" },
         ]
       : []),
   ];
@@ -717,6 +720,7 @@ function AdminPage() {
         {data && storeOwner && tab === "reports" && <ReportsTab />}
         {data && storeOwner && tab === "settings" && <SettingsTab settings={data.settings} refresh={refresh} platform={isOwner}/>}
         {data && isOwner && tab === "whatsapp" && <WhatsappTab logs={data.whatsappLogs} />}
+        {data && isOwner && tab === 'users' && <UsersPanel />}
         {data && storeOwner && tab === 'credit' && <CreditPanel role={data.role}/>}
       </main>
     </div>

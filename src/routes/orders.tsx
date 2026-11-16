@@ -146,7 +146,8 @@ function OrdersPage() {
     queryKey: ["my-orders"],
     queryFn: () => getMyOrders(),
     enabled: !!session,
-    refetchInterval: 10000,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: true,
   });
 
   if (session === undefined) return null;
