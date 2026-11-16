@@ -161,7 +161,7 @@ export const getAdminData = createServerFn({ method: "GET" })
     }
 
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const ids = [...new Set((orders ?? []).map(o => o.user_id))];
+    const ids = [...new Set((orders ?? []).map(o => o.user_id).filter((id): id is string => id !== null))];
     const { data: customers, error: customerError } = ids.length
       ? await supabaseAdmin.from('profiles').select('id,customer_number').in('id', ids)
       : { data: [], error: null };
@@ -171,7 +171,7 @@ export const getAdminData = createServerFn({ method: "GET" })
       : { data: [], error: null };
     if (phoneError) throw new Error('تعذر تحميل أرقام العملاء');
     const safeOrders = (orders ?? []).map(o => ({
-      ...protectOrderPhone({ ...o, customer_phone: phones?.find(p => p.id === o.id)?.customer_phone }, role),
+      ...protectOrderPhone({ ...o, customer_phone: phones?.find(p => p.id === o.id)?.customer_phone ?? null }, role),
       customer_number: customers?.find(c => c.id === o.user_id)?.customer_number ?? null,
     }));
     return { role, orders: safeOrders, products: products ?? [], categories: categories ?? [], settings, whatsappLogs };
