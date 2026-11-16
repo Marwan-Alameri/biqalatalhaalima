@@ -1,0 +1,1 @@
+DO $m$ DECLARE d text; BEGIN SELECT pg_get_functiondef('public.place_halima_order(uuid,jsonb,text,text,text,text,text,text)'::regprocedure) INTO d; d:=replace(d,'DELETE FROM _halima_lines;','DELETE FROM _halima_lines WHERE product_id IS NOT NULL OR product_id IS NULL;'); EXECUTE d; END $m$;
