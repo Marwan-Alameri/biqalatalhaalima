@@ -337,7 +337,7 @@ export const listUsers = createServerFn({ method: "GET" })
       return {
         id: u.id,
         email: u.email ?? "",
-        name: pr?.full_name || (u.user_metadata?.full_name as string | undefined) || "",
+        name: pr?.full_name || (u.user_metadata?.['full_name'] as string | undefined) || "",
         phone: platform ? pr?.phone ?? "" : "",
         createdAt: u.created_at,
         roles: platform ? (roles ?? []).filter(r => r.user_id === u.id).map(r => r.role as string) : [],

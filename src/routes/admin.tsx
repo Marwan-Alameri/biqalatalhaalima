@@ -230,8 +230,8 @@ function ProductsTab({ products, categories, refresh }: { products: Product[]; c
   const [uploading, setUploading] = useState(false);
   const uploadImage = async (file: File | undefined) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) return toast.error("اختر ملف صورة");
-    if (file.size > 5 * 1024 * 1024) return toast.error("الحد الأقصى للصورة 5 ميغابايت");
+    if (!file.type.startsWith("image/")) { toast.error("اختر ملف صورة"); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error("الحد الأقصى للصورة 5 ميغابايت"); return; }
     setUploading(true);
     try {
       const path = `${crypto.randomUUID()}.${(file.name.split(".").pop() || "jpg").toLowerCase()}`;

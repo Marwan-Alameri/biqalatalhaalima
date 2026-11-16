@@ -36,9 +36,9 @@ type Product = {
   is_offer: boolean;
   price_options: Array<{ label: string; price_yer: number }>;
 };
-type CartItem = { product: Product; quantity: number; option?: number };
+type CartItem = { product: Product; quantity: number; option?: number | undefined };
 const itemKey = (id: string, option?: number) => `${id}:${option ?? ""}`;
-const itemPrice = (i: { product: Product; option?: number }) => (i.option === undefined ? i.product.price_yer : i.product.price_options[i.option]?.price_yer ?? 0);
+const itemPrice = (i: { product: Product; option?: number | undefined }) => (i.option === undefined ? i.product.price_yer : i.product.price_options[i.option]?.price_yer ?? 0);
 
 const PAYMENT_METHODS = [
   { id: "haseb" as const, label: "خدمة سداد حاسب / بنك الكريمي 💳" },
