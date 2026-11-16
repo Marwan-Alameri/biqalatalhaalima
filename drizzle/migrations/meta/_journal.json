@@ -99,6 +99,20 @@
       "when": 1794796577053,
       "tag": "0013_fix_order_temp_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1794797526893,
+      "tag": "0014_private_customer_phones_and_sequential_numbers",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1794797589134,
+      "tag": "0015_customer_number_trigger_single_allocation",
+      "breakpoints": true
     }
   ]
 }

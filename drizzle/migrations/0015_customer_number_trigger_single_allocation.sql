@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ALTER COLUMN customer_number SET DEFAULT NULL;

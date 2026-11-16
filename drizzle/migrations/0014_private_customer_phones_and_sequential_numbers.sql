@@ -1,0 +1,18 @@
+ALTER TABLE public.profiles ADD COLUMN customer_number bigint;
+CREATE SEQUENCE public.customer_display_number_seq START WITH 1;
+WITH numbered AS (SELECT id,row_number() OVER(ORDER BY created_at,id) AS n FROM public.profiles) UPDATE public.profiles p SET customer_number=n.n FROM numbered n WHERE p.id=n.id;
+SELECT setval('public.customer_display_number_seq',greatest(coalesce((SELECT max(customer_number) FROM public.profiles),0),1),EXISTS(SELECT 1 FROM public.profiles));
+ALTER TABLE public.profiles ALTER COLUMN customer_number SET DEFAULT nextval('public.customer_display_number_seq');
+CREATE UNIQUE INDEX profiles_customer_number_unique ON public.profiles(customer_number);
+CREATE FUNCTION public.assign_customer_display_number() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN IF TG_OP='INSERT' THEN NEW.customer_number:=nextval('public.customer_display_number_seq'); ELSIF NEW.customer_number IS DISTINCT FROM OLD.customer_number THEN RAISE EXCEPTION 'Customer number cannot be changed'; END IF; RETURN NEW; END $$;
+CREATE TRIGGER assign_customer_display_number BEFORE INSERT OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.assign_customer_display_number();
+REVOKE SELECT ON public.orders FROM authenticated,anon;
+GRANT SELECT(id,invoice_number,user_id,customer_name,neighborhood,street,address_notes,payment_method,status,subtotal_yer,commission_rate,commission_yer,merchant_net_yer,total_yer,courier_name,courier_phone,created_at,expires_at,reservation_active,payment_destination,payment_recipient_name) ON public.orders TO authenticated;
+REVOKE SELECT ON public.profiles FROM authenticated,anon;
+GRANT SELECT(id,full_name,created_at,customer_number) ON public.profiles TO authenticated;
+GRANT ALL ON public.orders,public.profiles TO service_role;
+CREATE SEQUENCE public.handover_invoice_number_seq START WITH 1;
+CREATE OR REPLACE FUNCTION public.next_invoice_number() RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE candidate text; BEGIN LOOP candidate:='HLM-'||nextval('public.handover_invoice_number_seq')::text; EXIT WHEN NOT EXISTS(SELECT 1 FROM public.orders WHERE invoice_number=candidate); END LOOP; RETURN candidate; END $$;
+REVOKE ALL ON FUNCTION public.next_invoice_number() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.next_invoice_number() TO service_role;
+COMMENT ON SEQUENCE public.invoice_number_seq IS 'DEPRECATED: replaced by handover_invoice_number_seq; historical invoices retained';

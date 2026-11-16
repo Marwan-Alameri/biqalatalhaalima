@@ -1,5 +1,8 @@
 # Requested work
 
+- [x] Restrict customer phone visibility to platform admins, add stable sequential customer numbers and start new invoices at HLM-1 without changing existing invoices; privacy and numbering tests passed.
+- [x] Make the collapsed warning button draggable and verify restoring the bar on desktop and mobile.
+
 - [x] Link order statuses, irreversible earned commission and customer-page refresh.
 - [x] Add owner-requested, platform-approved credit limits and append-only statements; rollback tests and owner proposal UI verified.
 - [x] Separate platform, store-owner and operational-manager permissions.

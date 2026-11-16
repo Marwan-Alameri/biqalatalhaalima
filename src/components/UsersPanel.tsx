@@ -38,6 +38,7 @@ export function UsersPanel() {
         <div key={u.id} className="border border-border rounded-lg p-3 space-y-2 bg-card">
           <div>
             <p className="font-bold">{u.name || "بدون اسم"}</p>
+            <p className="text-xs text-muted-foreground">معرّف العميل: {u.customerNumber ?? '—'}</p>
             <p className="text-xs text-muted-foreground" dir="ltr">{u.email}</p>
             <p className="text-xs text-muted-foreground">سجّل في {new Date(u.createdAt).toLocaleDateString("ar-YE")}</p>
             <p className="text-xs mt-1">الأدوار: {u.roles.length ? u.roles.map((r) => ROLE_LABELS[r] ?? r).join("، ") : "عميل"}</p>

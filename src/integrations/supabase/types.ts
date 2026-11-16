@@ -415,18 +415,21 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          customer_number: number | null
           full_name: string | null
           id: string
           phone: string | null
         }
         Insert: {
           created_at?: string
+          customer_number?: number | null
           full_name?: string | null
           id: string
           phone?: string | null
         }
         Update: {
           created_at?: string
+          customer_number?: number | null
           full_name?: string | null
           id?: string
           phone?: string | null
