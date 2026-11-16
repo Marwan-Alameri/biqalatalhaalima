@@ -34,8 +34,11 @@ type Product = {
   stock: number;
   image_url: string | null;
   is_offer: boolean;
+  price_options: Array<{ label: string; price_yer: number }>;
 };
-type CartItem = { product: Product; quantity: number };
+type CartItem = { product: Product; quantity: number; option?: number | undefined };
+const itemKey = (id: string, option?: number) => `${id}:${option ?? ""}`;
+const itemPrice = (i: { product: Product; option?: number | undefined }) => (i.option === undefined ? i.product.price_yer : i.product.price_options?.[i.option]?.price_yer ?? 0);
 
 const PAYMENT_METHODS = [
   { id: "haseb" as const, label: "خدمة سداد حاسب / بنك الكريمي 💳" },
@@ -52,6 +55,8 @@ export default function StoreApp() {
   const [cartOpen, setCartOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [chosen, setChosen] = useState<Record<string, number>>({});
+  const [guideSignal, setGuideSignal] = useState(0);
 
   // بيانات إتمام الطلب
   const [customerName, setCustomerName] = useState("");
@@ -102,11 +107,12 @@ export default function StoreApp() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("products")
-        .select("id, category_id, name, unit_type, price_yer, stock_quantity, image_url, is_offer")
+        .select("id, category_id, name, unit_type, price_yer, stock_quantity, image_url, is_offer, price_options")
         .eq("is_active", true);
       if (error) throw error;
-      return (data ?? []).map(p=>({...p,stock:p.stock_quantity})) as Product[];
+      return (data ?? []).map(p=>({...p,stock:p.stock_quantity,price_options:Array.isArray(p.price_options)?p.price_options:[]})) as unknown as Product[];
     },
+    refetchInterval: 5000,
   });
 
   const { data: settings = [] } = useQuery({
@@ -126,33 +132,41 @@ export default function StoreApp() {
         (p) =>
           (selectedCategory === "all" || p.category_id === selectedCategory) &&
           p.name.toLowerCase().includes(searchQuery.toLowerCase()),
-      ),
+      ).sort((a, b) => Number(b.is_offer) - Number(a.is_offer)),
     [products, selectedCategory, searchQuery],
   );
 
-  const totalYER = useMemo(() => cart.reduce((sum, i) => sum + Math.round(i.product.price_yer * i.quantity), 0), [cart]);
+  const totalYER = useMemo(() => cart.reduce((sum, i) => sum + Math.round(itemPrice(i) * i.quantity), 0), [cart]);
   const cartCount = cart.reduce((a, c) => a + c.quantity, 0);
 
   // السلة الذكية: لا تنبثق إجبارياً، فقط يزيد العداد
-  const addToCart = (product: Product) => {
+  const stepOf = (product: Product, option?: number) => (option === undefined && /كيلو|كجم|كغ/.test(product.unit_type) ? 0.25 : 1);
+  const addToCart = (product: Product, option?: number) => {
     if (product.stock <= 0) return;
+    if ((product.price_options?.length ?? 0) && option === undefined) option = 0;
     setCart((prev) => {
-      const existing = prev.find((i) => i.product.id === product.id);
+      const k = itemKey(product.id, option);
+      const existing = prev.find((i) => itemKey(i.product.id, i.option) === k);
+      const step = stepOf(product, option);
       if (existing) {
-        if (existing.quantity >= product.stock) {
+        if (option === undefined && existing.quantity >= product.stock) {
           toast.warning(`الكمية المتاحة هي ${product.stock} فقط`);
           return prev;
         }
-        return prev.map((i) => (i.product.id === product.id ? { ...i, quantity: Math.min(product.stock, i.quantity + (/كيلو|كجم|كغ/.test(product.unit_type) ? 0.25 : 1)) } : i));
+        return prev.map((i) => (itemKey(i.product.id, i.option) === k ? { ...i, quantity: option === undefined ? Math.min(product.stock, i.quantity + step) : i.quantity + 1 } : i));
       }
-      return [...prev, { product, quantity: Math.min(product.stock, /كيلو|كجم|كغ/.test(product.unit_type) ? 0.25 : 1) }];
+      return [...prev, { product, option, quantity: option === undefined ? Math.min(product.stock, step) : 1 }];
     });
   };
 
-  const updateQty = (id: string, delta: number) => {
+  const updateQty = (k: string, delta: number) => {
     setCart((prev) =>
       prev
-        .map((i) => (i.product.id === id ? { ...i, quantity: Math.min(i.product.stock, Math.round((i.quantity + delta * (/كيلو|كجم|كغ/.test(i.product.unit_type) ? 0.25 : 1))*1000)/1000) } : i))
+        .map((i) => {
+          if (itemKey(i.product.id, i.option) !== k) return i;
+          const q = Math.round((i.quantity + delta * stepOf(i.product, i.option)) * 1000) / 1000;
+          return { ...i, quantity: i.option === undefined ? Math.min(i.product.stock, q) : q };
+        })
         .filter((i) => i.quantity > 0),
     );
   };
@@ -171,7 +185,7 @@ export default function StoreApp() {
     try {
       const order = await createOrder({
         data: {
-          items: cart.map((i) => ({ productId: i.product.id, quantity: i.quantity })),
+          items: cart.map((i) => ({ productId: i.product.id, quantity: i.quantity, ...(i.option !== undefined ? { option: i.option } : {}) })),
           customerName,
           customerPhone,
           neighborhood,
@@ -272,6 +286,12 @@ export default function StoreApp() {
             )}
           </div>
         </div>
+      <div role="alert" className="bg-destructive text-destructive-foreground text-[11px] md:text-xs font-bold px-3 py-2 text-center flex items-center justify-center gap-2 flex-wrap">
+        <span>⚠️ تنبيه: لا تقم بالدفع أولاً! أنشئ طلبك من المتجر، ثم ادفع وارفع صورة السند من صفحة «طلباتي».</span>
+        <button onClick={() => setGuideSignal((n) => n + 1)} className="bg-background text-destructive rounded-full px-3 py-0.5 font-black">
+          تعليمات الشراء
+        </button>
+      </div>
       </header>
 
       <main className="max-w-md mx-auto md:max-w-6xl px-3 pt-3">
@@ -343,7 +363,9 @@ export default function StoreApp() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {filteredProducts.map((product) => {
             const isOut = product.stock <= 0;
-            const inCart = cart.find((c) => c.product.id === product.id);
+            const opt = (product.price_options?.length ?? 0) ? (chosen[product.id] ?? 0) : undefined;
+            const pk = itemKey(product.id, opt);
+            const inCart = cart.find((c) => itemKey(c.product.id, c.option) === pk);
             return (
               <div
                 key={product.id}
@@ -370,24 +392,34 @@ export default function StoreApp() {
                     )}
                   </div>
                   <h3 className="font-bold text-xs text-gray-800 leading-tight line-clamp-2 min-h-[32px]">{product.name}</h3>
-                  <p className="text-[10px] text-gray-400 mt-0.5 font-semibold">الوحدة: {product.unit_type}</p>
+                  {(product.price_options?.length ?? 0) ? (
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {(product.price_options ?? []).map((o, i) => (
+                        <button key={i} onClick={() => setChosen((c) => ({ ...c, [product.id]: i }))} className={`text-[10px] font-bold px-1.5 py-0.5 rounded-lg border ${opt === i ? "bg-[#15803D] text-white border-[#15803D]" : "bg-white text-gray-700 border-gray-200"}`}>
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[10px] text-gray-400 mt-0.5 font-semibold">الوحدة: {product.unit_type}</p>
+                  )}
                 </div>
                 <div className="mt-2 pt-2 border-t border-gray-50 flex items-center justify-between">
                   <div>
-                    <span className="text-xs font-black text-[#15803D]">{product.price_yer.toLocaleString()}</span>
+                    <span className="text-xs font-black text-[#15803D]">{itemPrice({ product, option: opt }).toLocaleString()}</span>
                     <span className="text-[9px] text-gray-400 mr-0.5">ريال</span>
                   </div>
                   {inCart ? (
                     <div className="flex items-center gap-1 bg-[#15803D]/10 p-1 rounded-xl">
                       <button
-                        onClick={() => updateQty(product.id, -1)}
+                        onClick={() => updateQty(pk, -1)}
                         className="w-5 h-5 bg-white text-[#15803D] rounded-lg font-bold text-xs flex items-center justify-center shadow-xs"
                       >
                         <Minus className="w-3 h-3" />
                       </button>
                       <span className="text-xs font-bold px-1 text-[#15803D]">{inCart.quantity}</span>
                       <button
-                        onClick={() => addToCart(product)}
+                        onClick={() => addToCart(product, opt)}
                         className="w-5 h-5 bg-[#15803D] text-white rounded-lg font-bold text-xs flex items-center justify-center shadow-xs"
                       >
                         <Plus className="w-3 h-3" />
@@ -395,7 +427,7 @@ export default function StoreApp() {
                     </div>
                   ) : (
                     <button
-                      onClick={() => addToCart(product)}
+                      onClick={() => addToCart(product, opt)}
                       disabled={isOut}
                       className={`w-7 h-7 rounded-xl flex items-center justify-center transition ${
                         isOut
@@ -469,17 +501,17 @@ export default function StoreApp() {
               ) : (
                 <>
                   {cart.map((item) => (
-                    <div key={item.product.id} className="bg-gray-50 p-2.5 rounded-xl flex items-center justify-between border">
+                    <div key={itemKey(item.product.id, item.option)} className="bg-gray-50 p-2.5 rounded-xl flex items-center justify-between border">
                       <div>
-                        <h4 className="font-bold text-gray-800">{item.product.name}</h4>
+                        <h4 className="font-bold text-gray-800">{item.product.name}{item.option !== undefined && ` (${item.product.price_options?.[item.option]?.label})`}</h4>
                         <span className="text-[10px] text-gray-500">
-                          {item.quantity} × {item.product.price_yer.toLocaleString()} ريال
+                          {item.quantity} × {itemPrice(item).toLocaleString()} ريال
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-lg border">
-                        <button onClick={() => updateQty(item.product.id, -1)} className="font-bold">-</button>
+                        <button onClick={() => updateQty(itemKey(item.product.id, item.option), -1)} className="font-bold">-</button>
                         <span className="font-bold">{item.quantity}</span>
-                        <button onClick={() => updateQty(item.product.id, 1)} className="font-bold">+</button>
+                        <button onClick={() => updateQty(itemKey(item.product.id, item.option), 1)} className="font-bold">+</button>
                       </div>
                     </div>
                   ))}
@@ -618,7 +650,7 @@ export default function StoreApp() {
         </div>
       )}
 
-      <FirstVisitGuide onLogin={()=>setAuthOpen(true)} />
+      <FirstVisitGuide onLogin={()=>setAuthOpen(true)} reopenSignal={guideSignal} />
       {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
     </div>
   );

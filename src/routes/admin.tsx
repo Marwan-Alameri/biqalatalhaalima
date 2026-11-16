@@ -18,6 +18,7 @@ import type { Session } from "@supabase/supabase-js";
 import { sendPendingWhatsApp } from '@/lib/whatsapp.functions';
 import { Button } from '@/components/ui/button';
 import { CreditPanel } from '@/components/CreditPanel';
+import { UsersPanel } from '@/components/UsersPanel';
 
 export const Route = createFileRoute("/admin")({
   staticData: { sitemap: false },
@@ -223,7 +224,30 @@ function ProductsTab({ products, categories, refresh }: { products: Product[]; c
     stock: "",
     imageUrl: "",
     isOffer: false,
+    priceMode: "fixed" as "fixed" | "options",
+    options: [] as Array<{ label: string; priceYer: string }>,
   });
+  const [uploading, setUploading] = useState(false);
+  const uploadImage = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { toast.error("اختر ملف صورة"); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error("الحد الأقصى للصورة 5 ميغابايت"); return; }
+    setUploading(true);
+    try {
+      const path = `${crypto.randomUUID()}.${(file.name.split(".").pop() || "jpg").toLowerCase()}`;
+      const { error } = await supabase.storage.from("product-images").upload(path, file, { contentType: file.type });
+      if (error) throw error;
+      const { data: signed, error: sErr } = await supabase.storage.from("product-images").createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
+      if (sErr || !signed) throw sErr ?? new Error("تعذر إنشاء رابط الصورة");
+      setForm((f) => ({ ...f, imageUrl: signed.signedUrl }));
+      toast.success("تم رفع الصورة");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "تعذر رفع الصورة");
+    } finally {
+      setUploading(false);
+    }
+  };
+  const emptyForm = { id: undefined, name: "", categoryId: "", unitType: "حبة", priceYer: "", stock: "", imageUrl: "", isOffer: false, priceMode: "fixed" as const, options: [] };
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [showTop, setShowTop] = useState(true);
   const [showStale, setShowStale] = useState(true);
@@ -247,10 +271,11 @@ function ProductsTab({ products, categories, refresh }: { products: Product[]; c
           stock: Number(form.stock),
           imageUrl: form.imageUrl,
           isOffer: form.isOffer,
+          priceOptions: form.priceMode === "options" ? form.options.filter((o) => o.label.trim() && Number(o.priceYer) > 0).map((o) => ({ label: o.label.trim(), priceYer: Math.round(Number(o.priceYer)) })) : [],
         },
       });
       toast.success(form.id ? "تم تحديث المنتج" : "تمت إضافة المنتج");
-      setForm({ id: undefined, name: "", categoryId: "", unitType: "حبة", priceYer: "", stock: "", imageUrl: "", isOffer: false });
+      setForm(emptyForm);
       refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "تعذر الحفظ");
@@ -357,14 +382,34 @@ function ProductsTab({ products, categories, refresh }: { products: Product[]; c
             onChange={(e) => setForm({ ...form, stock: e.target.value })}
             className="p-2 border rounded-xl"
           />
-          <input
-            type="text"
-            placeholder="رابط الصورة"
-            value={form.imageUrl}
-            onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-            className="p-2 border rounded-xl"
-            dir="ltr"
-          />
+          <div className="flex items-center gap-2 md:col-span-2">
+            {form.imageUrl && <img src={form.imageUrl} alt="صورة المنتج" className="w-14 h-14 rounded-xl object-cover border" />}
+            <label className="px-3 py-2 bg-[#F97316] text-white font-bold rounded-xl cursor-pointer">
+              {uploading ? "جارٍ الرفع..." : "📷 رفع صورة من الجوال"}
+              <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => uploadImage(e.target.files?.[0])} />
+            </label>
+            {form.imageUrl && <button type="button" className="text-red-600 font-bold" onClick={() => setForm({ ...form, imageUrl: "" })}>إزالة</button>}
+          </div>
+          <div className="md:col-span-2 border rounded-xl p-3 space-y-2">
+            <p className="font-bold">طريقة عرض السعر للعميل</p>
+            <div className="flex gap-4">
+              <label className="flex items-center gap-1"><input type="radio" checked={form.priceMode === "fixed"} onChange={() => setForm({ ...form, priceMode: "fixed" })} /> سعر ثابت</label>
+              <label className="flex items-center gap-1"><input type="radio" checked={form.priceMode === "options"} onChange={() => setForm({ ...form, priceMode: "options", options: form.options.length ? form.options : [{ label: "كيلو", priceYer: form.priceYer }] })} /> قائمة أوزان / فئات يختار منها العميل</label>
+            </div>
+            {form.priceMode === "options" && (
+              <div className="space-y-2">
+                <p className="text-[10px] text-gray-500">مثال: كيلو ← 800، نص كيلو ← 400، أو فئات بالمبلغ: 200 ← 200، 300 ← 300. يُخصم المخزون تلقائياً بنسبة سعر الخيار إلى السعر الأساسي للوحدة أعلاه.</p>
+                {form.options.map((o, i) => (
+                  <div key={i} className="flex gap-2">
+                    <input placeholder="الوزن أو الفئة (كيلو، نص كيلو، 200...)" value={o.label} onChange={(e) => setForm({ ...form, options: form.options.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} className="p-2 border rounded-xl flex-1" />
+                    <input type="number" min="1" placeholder="السعر" value={o.priceYer} onChange={(e) => setForm({ ...form, options: form.options.map((x, j) => (j === i ? { ...x, priceYer: e.target.value } : x)) })} className="p-2 border rounded-xl w-24" />
+                    <button type="button" className="text-red-600 font-bold px-2" onClick={() => setForm({ ...form, options: form.options.filter((_, j) => j !== i) })}>✕</button>
+                  </div>
+                ))}
+                <button type="button" className="px-3 py-1.5 bg-[#15803D]/10 text-[#15803D] font-bold rounded-lg" onClick={() => setForm({ ...form, options: [...form.options, { label: "", priceYer: "" }] })}>+ إضافة وزن / فئة</button>
+              </div>
+            )}
+          </div>
           <label className="flex items-center gap-2">
             <input
               type="checkbox"
@@ -401,6 +446,8 @@ function ProductsTab({ products, categories, refresh }: { products: Product[]; c
                     stock: String(p.stock_quantity),
                     imageUrl: p.image_url ?? "",
                     isOffer: p.is_offer,
+                    priceMode: Array.isArray(p.price_options) && p.price_options.length ? "options" : "fixed",
+                    options: (Array.isArray(p.price_options) ? (p.price_options as Array<{ label: string; base_price_yer: number }>) : []).map((o) => ({ label: o.label, priceYer: String(o.base_price_yer) })),
                   })
                 }
                 className="px-2.5 py-1.5 bg-[#15803D]/10 text-[#15803D] font-bold rounded-lg"
@@ -628,7 +675,8 @@ function AdminPage() {
     queryKey: ["admin-data"],
     queryFn: () => getAdminData(),
     enabled: !!session,
-    refetchInterval: 10000,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: true,
     retry: false,
   });
 
@@ -676,6 +724,7 @@ function AdminPage() {
           { id: "reports", label: "التقارير المالية" },
           { id: "settings", label: "الإعدادات" },
           { id: "whatsapp", label: "سجل واتساب" },
+          { id: "users", label: "المستخدمون والصلاحيات" },
         ]
       : []),
   ];
@@ -717,6 +766,7 @@ function AdminPage() {
         {data && storeOwner && tab === "reports" && <ReportsTab />}
         {data && storeOwner && tab === "settings" && <SettingsTab settings={data.settings} refresh={refresh} platform={isOwner}/>}
         {data && isOwner && tab === "whatsapp" && <WhatsappTab logs={data.whatsappLogs} />}
+        {data && isOwner && tab === 'users' && <UsersPanel />}
         {data && storeOwner && tab === 'credit' && <CreditPanel role={data.role}/>}
       </main>
     </div>

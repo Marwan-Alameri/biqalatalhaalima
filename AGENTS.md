@@ -44,3 +44,4 @@ use the editor.
 - Credit ordering locks the credit account and writes append-only ledger entries; platform-approved limits and idempotent repayment references prevent overdrafts and duplicate credits.
 - Earned commission is immutable after receipt validation or credit acceptance, distinct from settlement and retained on cancellation.
 - Sitemap inventory derives from explicit route staticData decisions; public SEO settings use a session-free publishable client and never expose private contact settings.
+- Product price choices live in products.price_options (label + base price); the order RPC derives stock units as option price / product base price. Product photos use a private bucket with long-lived signed URLs because the workspace blocks public buckets.

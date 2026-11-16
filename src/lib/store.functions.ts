@@ -5,7 +5,7 @@ import { normalizeBankReference } from './payment';
 import { z } from 'zod';
 
 const createOrderSchema = z.object({
-  items: z.array(z.object({ productId: z.string().uuid(), quantity: z.number().positive().max(100000).refine(v => Math.abs(v * 1000 - Math.round(v * 1000)) < 0.00001) })).min(1).max(100),
+  items: z.array(z.object({ productId: z.string().uuid(), option: z.number().int().min(0).max(19).optional(), quantity: z.number().positive().max(100000).refine(v => Math.abs(v * 1000 - Math.round(v * 1000)) < 0.00001) })).min(1).max(100),
   customerName: z.string().trim().min(1).max(100), customerPhone: z.string().trim().regex(/^\+?[0-9]{9,15}$/),
   neighborhood: z.string().trim().min(1).max(100), street: z.string().trim().max(200).optional(), addressNotes: z.string().trim().max(500).optional(),
   paymentMethod: z.enum(['haseb','kuraimi_account','credit']),
@@ -222,7 +222,7 @@ export const reviewReceipt = createServerFn({ method: "POST" })
 // إضافة / تعديل منتج
 export const upsertProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(input => z.object({id:z.string().uuid().optional(),name:z.string().trim().min(1).max(200),categoryId:z.string().uuid().nullable().optional(),unitType:z.string().trim().min(1).max(50),priceYer:z.number().int().min(0).max(100000000),stock:z.number().min(0).max(1000000),imageUrl:z.union([z.string().url(),z.literal('')]).optional(),isOffer:z.boolean().optional(),isActive:z.boolean().optional(),lowStockThreshold:z.number().int().min(0).optional()}).parse(input))
+  .inputValidator(input => z.object({id:z.string().uuid().optional(),name:z.string().trim().min(1).max(200),categoryId:z.string().uuid().nullable().optional(),unitType:z.string().trim().min(1).max(50),priceYer:z.number().int().min(0).max(100000000),stock:z.number().min(0).max(1000000),imageUrl:z.union([z.string().url(),z.literal('')]).optional(),isOffer:z.boolean().optional(),priceOptions:z.array(z.object({label:z.string().trim().min(1).max(40),priceYer:z.number().int().min(1).max(100000000)})).max(20).optional(),isActive:z.boolean().optional(),lowStockThreshold:z.number().int().min(0).optional()}).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertRole(supabase, userId, ["platform_owner", "store_owner"]);
@@ -237,6 +237,7 @@ export const upsertProduct = createServerFn({ method: "POST" })
       stock_quantity: Math.max(0, Number(data.stock) || 0),
       image_url: data.imageUrl?.trim() || null,
       is_offer: !!data.isOffer,
+      price_options: (data.priceOptions ?? []).map(o => ({ label: o.label, base_price_yer: o.priceYer, price_yer: Math.round(o.priceYer * 1.01) })),
       is_active: data.isActive !== false,
       low_stock_threshold: Math.max(0, Math.round(Number(data.lowStockThreshold) || 10)),
     };
@@ -315,3 +316,45 @@ export const manageCredit = createServerFn({method:"POST"}).middleware([requireS
  .inputValidator(input=>z.object({userId:z.string().uuid(),action:z.enum(["request","approve","reject","disable","repay"]),amount:z.number().int().min(0).max(100000000),reference:z.string().trim().max(100).default(""),requestId:z.string().uuid().optional()}).parse(input))
  .handler(async({data,context})=>{ await assertRole(context.supabase,context.userId,data.action==="request"?["platform_owner","store_owner"]:["platform_owner"]); const {supabaseAdmin}=await import("@/integrations/supabase/client.server"); const {error}=await supabaseAdmin.rpc("manage_credit",{_actor:context.userId,_user:data.userId,_action:data.action,_amount:data.amount,_reference:data.reference,...(data.requestId?{_request:data.requestId}:{})}); if(error)throw new Error(error.message); return {ok:true}; });
 export const getCreditData = createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).handler(async({context})=>{ const [accounts,ledger,requests]=await Promise.all([context.supabase.from("credit_accounts").select("*"),context.supabase.from("credit_ledger").select("*,orders(invoice_number)").order("id",{ascending:false}),context.supabase.from("credit_requests").select("*").order("created_at",{ascending:false})]); if(accounts.error||ledger.error||requests.error)throw new Error("تعذر تحميل كشف الحساب"); return {accounts:accounts.data??[],ledger:ledger.data??[],requests:requests.data??[]}; });
+
+const MANAGED_ROLES = ["platform_admin", "store_owner", "store_manager"] as const;
+
+// قائمة المستخدمين: مالك المتجر يرى الأسماء والبريد لاختيار العميل، ومسؤول المنصة يرى الأدوار أيضاً
+export const listUsers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await assertRole(context.supabase, context.userId, ["platform_owner", "store_owner"]);
+    const platform = role === "platform_owner" || role === "platform_admin";
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    if (error) throw new Error("تعذر تحميل المستخدمين");
+    const [{ data: profiles }, { data: roles }] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id, full_name, phone"),
+      supabaseAdmin.from("user_roles").select("user_id, role"),
+    ]);
+    return data.users.map(u => {
+      const pr = profiles?.find(x => x.id === u.id);
+      return {
+        id: u.id,
+        email: u.email ?? "",
+        name: pr?.full_name || (u.user_metadata?.['full_name'] as string | undefined) || "",
+        phone: platform ? pr?.phone ?? "" : "",
+        createdAt: u.created_at,
+        roles: platform ? (roles ?? []).filter(r => r.user_id === u.id).map(r => r.role as string) : [],
+      };
+    });
+  });
+
+export const setUserRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(input => z.object({ userId: z.string().uuid(), role: z.enum(MANAGED_ROLES), enabled: z.boolean() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertRole(context.supabase, context.userId, ["platform_owner"]);
+    if (data.userId === context.userId && !data.enabled) throw new Error("لا يمكنك سحب صلاحياتك بنفسك");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = data.enabled
+      ? await supabaseAdmin.from("user_roles").upsert({ user_id: data.userId, role: data.role }, { onConflict: "user_id,role", ignoreDuplicates: true })
+      : await supabaseAdmin.from("user_roles").delete().eq("user_id", data.userId).eq("role", data.role);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
