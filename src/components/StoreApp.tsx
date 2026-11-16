@@ -38,7 +38,7 @@ type Product = {
 };
 type CartItem = { product: Product; quantity: number; option?: number | undefined };
 const itemKey = (id: string, option?: number) => `${id}:${option ?? ""}`;
-const itemPrice = (i: { product: Product; option?: number | undefined }) => (i.option === undefined ? i.product.price_yer : i.product.price_options[i.option]?.price_yer ?? 0);
+const itemPrice = (i: { product: Product; option?: number | undefined }) => (i.option === undefined ? i.product.price_yer : i.product.price_options?.[i.option]?.price_yer ?? 0);
 
 const PAYMENT_METHODS = [
   { id: "haseb" as const, label: "خدمة سداد حاسب / بنك الكريمي 💳" },
@@ -143,7 +143,7 @@ export default function StoreApp() {
   const stepOf = (product: Product, option?: number) => (option === undefined && /كيلو|كجم|كغ/.test(product.unit_type) ? 0.25 : 1);
   const addToCart = (product: Product, option?: number) => {
     if (product.stock <= 0) return;
-    if (product.price_options.length && option === undefined) option = 0;
+    if ((product.price_options?.length ?? 0) && option === undefined) option = 0;
     setCart((prev) => {
       const k = itemKey(product.id, option);
       const existing = prev.find((i) => itemKey(i.product.id, i.option) === k);
@@ -363,7 +363,7 @@ export default function StoreApp() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {filteredProducts.map((product) => {
             const isOut = product.stock <= 0;
-            const opt = product.price_options.length ? (chosen[product.id] ?? 0) : undefined;
+            const opt = (product.price_options?.length ?? 0) ? (chosen[product.id] ?? 0) : undefined;
             const pk = itemKey(product.id, opt);
             const inCart = cart.find((c) => itemKey(c.product.id, c.option) === pk);
             return (
@@ -392,9 +392,9 @@ export default function StoreApp() {
                     )}
                   </div>
                   <h3 className="font-bold text-xs text-gray-800 leading-tight line-clamp-2 min-h-[32px]">{product.name}</h3>
-                  {product.price_options.length ? (
+                  {(product.price_options?.length ?? 0) ? (
                     <div className="flex flex-wrap gap-1 mt-1">
-                      {product.price_options.map((o, i) => (
+                      {(product.price_options ?? []).map((o, i) => (
                         <button key={i} onClick={() => setChosen((c) => ({ ...c, [product.id]: i }))} className={`text-[10px] font-bold px-1.5 py-0.5 rounded-lg border ${opt === i ? "bg-[#15803D] text-white border-[#15803D]" : "bg-white text-gray-700 border-gray-200"}`}>
                           {o.label}
                         </button>
@@ -503,7 +503,7 @@ export default function StoreApp() {
                   {cart.map((item) => (
                     <div key={itemKey(item.product.id, item.option)} className="bg-gray-50 p-2.5 rounded-xl flex items-center justify-between border">
                       <div>
-                        <h4 className="font-bold text-gray-800">{item.product.name}{item.option !== undefined && ` (${item.product.price_options[item.option]?.label})`}</h4>
+                        <h4 className="font-bold text-gray-800">{item.product.name}{item.option !== undefined && ` (${item.product.price_options?.[item.option]?.label})`}</h4>
                         <span className="text-[10px] text-gray-500">
                           {item.quantity} × {itemPrice(item).toLocaleString()} ريال
                         </span>
