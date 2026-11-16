@@ -45,3 +45,5 @@ use the editor.
 - Earned commission is immutable after receipt validation or credit acceptance, distinct from settlement and retained on cancellation.
 - Sitemap inventory derives from explicit route staticData decisions; public SEO settings use a session-free publishable client and never expose private contact settings.
 - Product price choices live in products.price_options (label + base price); the order RPC derives stock units as option price / product base price. Product photos use a private bucket with long-lived signed URLs because the workspace blocks public buckets.
+- Order/profile phone columns have no authenticated SELECT grant; only verified platform roles receive order phones from the server, while bot sends read them privately through the service client.
+- Customer display numbers use an immutable profile sequence, distinct from auth UUIDs; invoice generation uses a collision-checking sequence so historical invoices are never renamed.

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeBankReference } from './payment';
+import { isPlatformRole, protectOrderPhone } from './order-privacy';
 
 import { z } from 'zod';
 
@@ -114,7 +115,7 @@ export const getMyOrders = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     const { data, error } = await supabase
       .from("orders")
-      .select("id,invoice_number,user_id,customer_name,customer_phone,neighborhood,street,address_notes,payment_method,status,total_yer,courier_name,courier_phone,created_at,expires_at,payment_destination,payment_recipient_name,order_items(*),payment_receipts(id,reference_number,amount_yer,status,rejection_reason,created_at)")
+      .select("id,invoice_number,user_id,customer_name,neighborhood,street,address_notes,payment_method,status,total_yer,courier_name,courier_phone,created_at,expires_at,payment_destination,payment_recipient_name,order_items(*),payment_receipts(id,reference_number,amount_yer,status,rejection_reason,created_at)")
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -131,7 +132,7 @@ export const getAdminData = createServerFn({ method: "GET" })
     const [{ data: orders, error: oErr }, { data: products, error: pErr }, { data: categories }] = await Promise.all([
       supabase
         .from("orders")
-        .select("*, order_items(*), payment_receipts(*), order_financials(*)")
+        .select("id,invoice_number,user_id,customer_name,neighborhood,street,address_notes,payment_method,status,total_yer,courier_name,courier_phone,created_at,order_items(*),payment_receipts(*),order_financials(*)")
         .order("created_at", { ascending: false }),
       supabase.from("products").select("*").order("created_at", { ascending: false }),
       supabase.from("categories").select("*").order("sort_order"),
@@ -159,7 +160,21 @@ export const getAdminData = createServerFn({ method: "GET" })
       whatsappLogs = role === "store_owner" ? [] : w ?? [];
     }
 
-    return { role, orders: orders ?? [], products: products ?? [], categories: categories ?? [], settings, whatsappLogs };
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const ids = [...new Set((orders ?? []).map(o => o.user_id))];
+    const { data: customers, error: customerError } = ids.length
+      ? await supabaseAdmin.from('profiles').select('id,customer_number').in('id', ids)
+      : { data: [], error: null };
+    if (customerError) throw new Error('تعذر تحميل معرّفات العملاء');
+    const { data: phones, error: phoneError } = isPlatformRole(role) && orders?.length
+      ? await supabaseAdmin.from('orders').select('id,customer_phone').in('id', orders.map(o => o.id))
+      : { data: [], error: null };
+    if (phoneError) throw new Error('تعذر تحميل أرقام العملاء');
+    const safeOrders = (orders ?? []).map(o => ({
+      ...protectOrderPhone({ ...o, customer_phone: phones?.find(p => p.id === o.id)?.customer_phone }, role),
+      customer_number: customers?.find(c => c.id === o.user_id)?.customer_number ?? null,
+    }));
+    return { role, orders: safeOrders, products: products ?? [], categories: categories ?? [], settings, whatsappLogs };
   });
 
 // تحديث حالة الطلب وإسناد المندوب
@@ -177,7 +192,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { error: transitionError } = await supabaseAdmin.rpc('transition_halima_order', { _id:data.orderId, _status:data.status, _courier_name:data.courierName?.trim() || '', _courier_phone:data.courierPhone?.trim() || '' });
     if (transitionError) throw new Error(transitionError.message);
-    const { data: order, error } = await supabase.from('orders').select('id,invoice_number,customer_name,customer_phone').eq('id',data.orderId).single();
+    const { data: order, error } = await supabaseAdmin.from('orders').select('id,invoice_number,customer_name,customer_phone').eq('id',data.orderId).single();
     if (error) throw new Error(error.message);
 
     const statusLabels: Record<string, string> = {
@@ -213,7 +228,7 @@ export const reviewReceipt = createServerFn({ method: "POST" })
 
     const { data: order } = await supabase.from("payment_receipts").select("order_id").eq("id",data.receiptId).single();
     if (order) {
-      const { data: customer } = await supabase.from("orders").select("id,customer_name,customer_phone,invoice_number").eq("id",order.order_id).single();
+      const { data: customer } = await supabaseAdmin.from("orders").select("id,customer_name,customer_phone,invoice_number").eq("id",order.order_id).single();
       if(customer) { const { recordNotifications } = await import("./whatsapp.server"); await recordNotifications([{order_id:customer.id,template:"halima_order_status_update",recipient:customer.customer_phone,parameters:[customer.customer_name,customer.invoice_number,data.decision==="approved"?"قيد التجهيز":"ملغي","يحدد لاحقاً"],body:data.decision==="approved"?"تم اعتماد السند وقيد التجهيز":"تم رفض السند وإلغاء الطلب"}]).catch(error=>console.error("Review notification failed",error)); }
     }
     return { ok: true };
@@ -329,13 +344,14 @@ export const listUsers = createServerFn({ method: "GET" })
     const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
     if (error) throw new Error("تعذر تحميل المستخدمين");
     const [{ data: profiles }, { data: roles }] = await Promise.all([
-      supabaseAdmin.from("profiles").select("id, full_name, phone"),
+      supabaseAdmin.from("profiles").select("id, full_name, phone, customer_number"),
       supabaseAdmin.from("user_roles").select("user_id, role"),
     ]);
     return data.users.map(u => {
       const pr = profiles?.find(x => x.id === u.id);
       return {
         id: u.id,
+        customerNumber: pr?.customer_number ?? null,
         email: u.email ?? "",
         name: pr?.full_name || (u.user_metadata?.['full_name'] as string | undefined) || "",
         phone: platform ? pr?.phone ?? "" : "",

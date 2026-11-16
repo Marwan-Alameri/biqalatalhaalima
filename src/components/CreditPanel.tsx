@@ -10,13 +10,13 @@ export function CreditPanel({ role = 'customer' }: { role?: string }) {
  const [userId,setUserId]=useState(''); const [amount,setAmount]=useState(''); const [reference,setReference]=useState('');
  const {data,refetch,error}=useQuery({queryKey:['credit-statement'],queryFn:()=>getCreditData(),refetchInterval:5000,refetchIntervalInBackground:true});
  const {data:users=[]}=useQuery({queryKey:['users-list'],queryFn:()=>listUsers(),enabled:owner,refetchInterval:5000});
- const who=(id:string)=>{const u=users.find(x=>x.id===id);return u?`${u.name||'بدون اسم'} — ${u.email}`:id;};
+ const who=(id:string)=>{const u=users.find(x=>x.id===id);return u?`#${u.customerNumber??'—'} — ${u.name||'بدون اسم'} — ${u.email}`:'عميل';};
  const run=async(action:'request'|'approve'|'reject'|'disable'|'repay',id=userId,requestId?:string)=>{try{if(action==='repay'&&!window.confirm('هل تأكدت من وصول هذه الدفعة النقدية فعلياً؟'))return; await manageCredit({data:{userId:id,action,amount:Number(amount),reference,requestId}});toast.success('تم تسجيل العملية');refetch();}catch(e){toast.error(e instanceof Error?e.message:'تعذر التسجيل');}};
  return <section className="space-y-4 text-sm">
  <h2 className="font-bold">الحسابات الآجلة وكشف الحساب</h2>
  {error&&<p className="text-destructive">تعذر تحميل كشف الحساب</p>}
  {owner&&<div className="grid gap-2 sm:grid-cols-2">
- <select aria-label="اختر العميل" value={userId} onChange={e=>setUserId(e.target.value)} className="border border-input bg-background p-2 rounded-md"><option value="">— اختر العميل المسجّل —</option>{users.map(u=><option key={u.id} value={u.id}>{(u.name||'بدون اسم')+' — '+u.email}</option>)}</select>
+ <select aria-label="اختر العميل" value={userId} onChange={e=>setUserId(e.target.value)} className="border border-input bg-background p-2 rounded-md"><option value="">— اختر العميل المسجّل —</option>{users.map(u=><option key={u.id} value={u.id}>{who(u.id)}</option>)}</select>
  <input aria-label="السقف أو مبلغ السداد" type="number" min="1" placeholder="السقف أو مبلغ السداد بالريال" value={amount} onChange={e=>setAmount(e.target.value)} className="border border-input bg-background p-2 rounded-md"/>
  <Button variant="outline" onClick={()=>run('request')}>طلب اعتماد سقف مقترح</Button>
  {platform&&<><Button onClick={()=>run('approve')}>اعتماد السقف النهائي</Button><Button variant="outline" onClick={()=>run('disable')}>تعطيل الشراء بالآجل</Button><input aria-label="مرجع السداد النقدي" placeholder="مرجع السداد النقدي" value={reference} onChange={e=>setReference(e.target.value)} className="border border-input bg-background p-2 rounded-md"/><Button onClick={()=>run('repay')}>تأكيد دفعة نقدية</Button></>}

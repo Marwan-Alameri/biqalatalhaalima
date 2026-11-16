@@ -101,14 +101,14 @@ function OrdersTab({ orders, role, refresh }: { orders: Order[]; role: string; r
 
             <div className="text-gray-600 space-y-0.5">
               <p>
-                👤 {order.customer_name} — <span dir="ltr">{order.customer_phone}</span>
+                👤 {order.customer_name}{['platform_admin', 'platform_owner'].includes(role) && order.customer_phone && <> — <span dir="ltr">{order.customer_phone}</span></>}
               </p>
               <p>
                 📍 {order.neighborhood}
                 {order.street ? `، ${order.street}` : ""}
                 {order.address_notes ? ` (${order.address_notes})` : ""}
               </p>
-              <p className="text-muted-foreground" dir="ltr">معرّف العميل: {order.user_id}</p>
+              <p className="text-muted-foreground">معرّف العميل: {order.customer_number ?? '—'}</p>
               <p>💳 {order.payment_method === 'credit' ? 'الشراء بالآجل المعتمد' : order.payment_method === "haseb" ? "حاسب / بنك الكريمي" : "حساب بالريال اليمني / بنك الكريمي"}</p>
             </div>
 

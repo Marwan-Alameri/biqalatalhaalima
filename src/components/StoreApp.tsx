@@ -20,6 +20,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createOrder } from "@/lib/store.functions";
 import { FirstVisitGuide } from "./FirstVisitGuide";
+import { DraggableWarningButton } from './DraggableWarningButton';
+import { Button } from '@/components/ui/button';
 import { AuthModal } from "@/components/AuthModal";
 import logoAsset from "@/assets/biqalat-alhalima-logo.jpg.asset.json";
 import type { Session } from "@supabase/supabase-js";
@@ -288,10 +290,10 @@ export default function StoreApp() {
           </div>
         </div>
       {warnHidden ? (
-        <button onClick={() => setWarnHidden(false)} aria-label="إظهار التنبيه" className="fixed left-2 top-24 z-50 bg-destructive text-destructive-foreground rounded-full w-9 h-9 shadow-lg font-black">⚠️</button>
+        <DraggableWarningButton onOpen={() => setWarnHidden(false)} />
       ) : (
       <div role="alert" className="relative bg-destructive text-destructive-foreground text-[11px] md:text-xs font-bold px-8 py-2 text-center flex items-center justify-center gap-2 flex-wrap">
-        <button onClick={() => setWarnHidden(true)} aria-label="إخفاء التنبيه" className="absolute left-2 top-1.5 bg-background/20 rounded-full w-6 h-6 font-black">✕</button>
+        <Button variant="ghost" size="icon" onClick={() => setWarnHidden(true)} aria-label="إخفاء التنبيه" className="absolute left-2 top-1.5 bg-background/20 rounded-full size-6 text-destructive-foreground"><X className="size-4" /></Button>
         <span className="block">⚠️ تنبيه: لا تقم بالدفع أولاً! أنشئ طلبك من المتجر، ثم ادفع وارفع صورة السند من صفحة «طلباتي».</span>
           <span className="block w-full">🔒 رقم جوالك لا يُرسل لأي أحد، ويُستخدم فقط لإرسال تحديثات طلبك وتأكيد الاستلام عبر بوت شركة تكسيب.</span>
         <button onClick={() => setGuideSignal((n) => n + 1)} className="bg-background text-destructive rounded-full px-3 py-0.5 font-black">
