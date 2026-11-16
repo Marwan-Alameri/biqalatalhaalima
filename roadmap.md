@@ -24,3 +24,7 @@
 - [ ] Verify real WhatsApp delivery and callback destination (three text templates now APPROVED; Incoming messages destination and recipient delivery unverified).
 - [x] Verify owner dashboard, payment settings and local signed/unsigned callback persistence.
 - [ ] Verify official-bank receipt acceptance and live WhatsApp delivery (blocked on bank documentation and approved templates).
+- [x] Users & roles screen for platform admins; customer dropdown in credit accounts.
+- [x] Silent 5-second refresh for dashboard, orders, credit and store products.
+- [x] Red "pay after ordering" warning bar and "تعليمات الشراء" button.
+- [x] Product photo upload from phone, offers shown first, fixed price or weight/amount choice lists.
