@@ -85,6 +85,13 @@
       "when": 1794793186447,
       "tag": "0011_product_images_read",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794793973008,
+      "tag": "0012_store_handover_reset",
+      "breakpoints": true
     }
   ]
 }
