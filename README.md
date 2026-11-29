@@ -169,8 +169,20 @@ npm run test
 ## 📞 الدعم والتواصل (Support & Contact)
 
 - **الجهة المطورة والمشرفة:** منصة تكسيب (Taksib Platform)
-- **الدعم الفني عبر واتساب:** [+967 73 437 0578](https://wa.me/967734370578)
-- **الموقع الإلكتروني:** [https://biqalatalhaalima.lovable.app](https://biqalatalhaalima.lovable.app)
+- **دعم المنصة عبر واتساب:** <https://wa.me/967734370578>
+- **الموقع الإلكتروني:**<https://biqalatalhaalima.lovable.app>
+
+## فريق العمل والتواصل
+
+- **المؤسس والمطور الرئيسي لمنصة تكسيب:** مروان صادق أحمد محمد (Marwan Sadeq)
+  - **البريد الإلكتروني:** [msadq2130@gmail.com]
+  - **رقم التواصل / واتساب:** [+967 736 520 627]
+  - **حساب GitHub:** [https://github.com/Marwan-Alameri]
+  - **حساب LinkedIn:** [www.linkedin.com/in/marwan-sadeq-572638306]
+
+- **الجهة المطورة:** منصة تكسيب للحلول الرقمية (Taksib Digital Solutions)
+- **العميل التجاري:** محلات علي صادق للتجارة العامة — تعز، اليمن
+- **دعم المنصة عبر واتساب:** <https://wa.me/967734370578>
 
 ---
 
